@@ -91,13 +91,17 @@ void Marquee(ImDrawList* dl, ImFont* f, ImVec2 p, float w, ImU32 col, const std:
   dl->PopClipRect();
 }
 
-enum Icon { IcPlay, IcStop, IcPrev, IcNext, IcSpeaker, IcMute, IcMin, IcClose, IcPlus, IcCheck, IcUp, IcDown };
+enum Icon { IcPause, IcPlay, IcStop, IcPrev, IcNext, IcSpeaker, IcMute, IcMin, IcClose, IcPlus, IcCheck, IcUp, IcDown };
 
 void DrawIcon(ImDrawList* dl, ImVec2 c, float s, Icon icon, ImU32 col) {
   const float h = s * 0.5f, t = std::max(1.5f, s * 0.11f);
   switch (icon) {
     case IcPlay:
       dl->AddTriangleFilled({c.x - h * 0.7f, c.y - h}, {c.x - h * 0.7f, c.y + h}, {c.x + h, c.y}, col);
+      break;
+    case IcPause:
+      dl->AddRectFilled({c.x - h * 0.75f, c.y - h * 0.8f}, {c.x - h * 0.2f, c.y + h * 0.8f}, col);
+      dl->AddRectFilled({c.x + h * 0.2f, c.y - h * 0.8f}, {c.x + h * 0.75f, c.y + h * 0.8f}, col);
       break;
     case IcStop: dl->AddRectFilled({c.x - h * 0.8f, c.y - h * 0.8f}, {c.x + h * 0.8f, c.y + h * 0.8f}, col); break;
     case IcPrev:
@@ -251,6 +255,20 @@ std::string StationDetails(const Station& st) {
   return s;
 }
 
+void MediaStatusLabel(const MediaInfo& m, std::string& s, ImU32& c) {
+  if (!m.has) {
+    s = T(S::MsNone);
+    c = th.dim;
+    return;
+  }
+  switch (m.status) {
+    case MediaInfo::Status::Playing: s = T(S::MsPlaying); c = th.bright; break;
+    case MediaInfo::Status::Paused: s = T(S::MsPaused); c = th.mid; break;
+    case MediaInfo::Status::Changing: s = T(S::MsChanging); c = th.mid; break;
+    default: s = T(S::MsStopped); c = th.dim; break;
+  }
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -326,7 +344,12 @@ void App::DrawUi() {
   DrawBackground();
   DrawHeader(std::round(fs_ * 2.7f));
   ImGui::Dummy({0, fs_ * 0.2f});
-  DrawNowPlaying(std::round(fs_ * 7.0f));
+  DrawModeSwitch(std::round(fs_ * 1.6f));
+  ImGui::Dummy({0, fs_ * 0.1f});
+  if (cfg_.s.playerMode)
+    DrawMediaPanel(std::round(fs_ * 7.0f));
+  else
+    DrawNowPlaying(std::round(fs_ * 7.0f));
   ImGui::Dummy({0, fs_ * 0.1f});
   DrawSignal(std::round(fs_ * 2.6f));
   DrawTransport(std::round(fs_ * 2.6f));
@@ -337,10 +360,17 @@ void App::DrawUi() {
   ImGui::BeginChild("##content", {0, std::max(remaining, fs_ * 3)}, ImGuiChildFlags_None,
                     ImGuiWindowFlags_NoBackground);
   ImGui::Dummy({0, fs_ * 0.2f});
-  switch (tab_) {
-    case 0: DrawStations(); break;
-    case 1: DrawSearch(); break;
-    default: DrawOptions(); break;
+  if (cfg_.s.playerMode) {
+    if (playerTab_ == 0)
+      DrawSources(false);
+    else
+      DrawOptions();
+  } else {
+    switch (tab_) {
+      case 0: DrawStations(); break;
+      case 1: DrawSearch(); break;
+      default: DrawOptions(); break;
+    }
   }
   ImGui::Dummy({0, fs_ * 0.6f});
   ImGui::EndChild();
@@ -382,7 +412,7 @@ void App::DrawHeader(float h) {
   for (int i = 1; i <= 3; ++i) {
     const float r = h * 0.11f * i + h * 0.02f;
     const float pulse = 0.5f + 0.5f * (float)std::sin(time_ * 3.0 - i * 0.9);
-    const ImU32 c = wantPlay_ ? Rgb(cfg_.s.hud, 1.0f, 0.35f + 0.65f * pulse) : th.dim;
+    const ImU32 c = Active() ? Rgb(cfg_.s.hud, 1.0f, 0.35f + 0.65f * pulse) : th.dim;
     dl->PathArcTo(e, r, -3.14159265f * 0.25f - 3.14159265f * 0.5f, 3.14159265f * 0.25f - 3.14159265f * 0.5f, 10);
     dl->PathStroke(c, 0, th.line * 1.6f);
   }
@@ -576,10 +606,12 @@ void App::DrawSignal(float h) {
 // once per frame (both windows show the same bars)
 void App::UpdateBars() {
   static float agc = 0.1f;  // automatic gain: the bars should move nicely at any volume
-  const float level = std::max(meter_.Left(), meter_.Right());
+  float l = meter_.Left(), r = meter_.Right();
+  if (cfg_.s.playerMode) mediaVol_.Peaks(l, r);
+  const float level = std::max(l, r);
   agc = std::max(level, agc * 0.997f);
   const float norm = std::clamp(level / std::max(agc, 0.03f), 0.0f, 1.0f);
-  const bool live = Display() == Disp::Live;
+  const bool live = cfg_.s.playerMode ? mediaInfo_.Playing() : Display() == Disp::Live;
   const int n = (int)std::size(bars_);
   const double t = NowSeconds();
   for (int i = 0; i < n; ++i) {
@@ -599,18 +631,24 @@ void App::DrawTransport(float h) {
   const ImVec2 p = ImGui::GetCursorScreenPos();
   const float w = ImGui::GetContentRegionAvail().x;
   const float gap = fs_ * 0.35f;
-  const bool any = !cfg_.stations.empty();
+  const bool pm = cfg_.s.playerMode;
+  const bool any = pm ? mediaInfo_.has : !cfg_.stations.empty();
+  const bool playing = Active();
+  const bool canPlay = pm ? mediaInfo_.has : (hasCurrent_ || any);
+  const int volume = CurVolume();
+  const bool muted = CurMuted();
+  const bool volOk = !pm || mediaVol_.Found();
 
   if (IconButton("##prev", IcPrev, {h * 1.25f, h}, any ? 0 : BtnDisabled, 0.36f)) Execute(Cmd::Prev);
   ImGui::SameLine(0, gap);
-  const bool canPlay = hasCurrent_ || any;
-  if (IconButton("##play", wantPlay_ ? IcStop : IcPlay, {h * 1.7f, h},
-                 (wantPlay_ ? BtnSelected : 0) | (canPlay ? 0 : BtnDisabled), 0.42f))
+  if (IconButton("##play", playing ? (pm ? IcPause : IcStop) : IcPlay, {h * 1.7f, h},
+                 (playing ? BtnSelected : 0) | (canPlay ? 0 : BtnDisabled), 0.42f))
     Execute(Cmd::PlayStop);
   ImGui::SameLine(0, gap);
   if (IconButton("##next", IcNext, {h * 1.25f, h}, any ? 0 : BtnDisabled, 0.36f)) Execute(Cmd::Next);
   ImGui::SameLine(0, gap * 2.5f);
-  if (IconButton("##mute", cfg_.s.muted ? IcMute : IcSpeaker, {h, h}, cfg_.s.muted ? BtnDanger : 0, 0.42f))
+  if (IconButton("##mute", muted ? IcMute : IcSpeaker, {h, h}, (muted ? BtnDanger : 0) | (volOk ? 0 : BtnDisabled),
+                 0.42f))
     Execute(Cmd::Mute);
   ImGui::SameLine(0, gap);
 
@@ -620,41 +658,49 @@ void App::DrawTransport(float h) {
   const float vw = p.x + w - v0.x - pctW;
   if (vw > fs_ * 3) {
     ImGui::InvisibleButton("##volume", {vw, h});
-    const bool hov = ImGui::IsItemHovered(), act = ImGui::IsItemActive();
+    const bool hov = volOk && ImGui::IsItemHovered(), act = volOk && ImGui::IsItemActive();
     if (act) {
       const float t = std::clamp((ImGui::GetIO().MousePos.x - v0.x) / vw, 0.0f, 1.0f);
       const int v = (int)std::round(t * 20) * 5;
-      if (v != cfg_.s.volume || cfg_.s.muted) {
-        cfg_.s.volume = v;
-        cfg_.s.muted = false;
-        ApplyVolume();
-        MarkDirty();
-      }
+      if (v != volume || muted) SetVolumeTo(v);
     }
     if (hov && ImGui::GetIO().MouseWheel != 0) ChangeVolume(ImGui::GetIO().MouseWheel > 0 ? 5 : -5);
 
-    const bool ducked = duckGain_ < 0.99f && !cfg_.s.muted;
-    Text(dl, fontSmall_, {v0.x, v0.y - fontSmall_->FontSize * 0.05f},
-         cfg_.s.muted ? th.red : ducked ? th.bright : th.mid,
-         cfg_.s.muted ? T(S::Muted) : ducked ? std::string(T(S::Volume)) + "  ▼ " + T(S::Ducked) : T(S::Volume));
+    const bool ducked = duckGain_ < 0.99f && !muted;
+    std::string label = T(S::Volume);
+    ImU32 lc = th.mid;
+    if (!volOk) {
+      label = T(S::VolNotFound);
+      lc = th.dim;
+    } else if (muted) {
+      label = T(S::Muted);
+      lc = th.red;
+    } else if (ducked) {
+      label = std::string(T(S::Volume)) + "  ▼ " + T(S::Ducked);
+      lc = th.bright;
+    }
+    Text(dl, fontSmall_, {v0.x, v0.y - fontSmall_->FontSize * 0.05f}, lc, label);
     const int pips = 20;
     const float pg = std::max(2.0f, fs_ * 0.12f);
     const float pw = (vw - pg * (pips - 1)) / pips;
     const float top = v0.y + fontSmall_->FontSize * 1.15f, bottom = v0.y + h - fs_ * 0.1f;
-    const int lit = cfg_.s.volume / 5;
+    const int lit = volOk ? volume / 5 : 0;
     for (int i = 0; i < pips; ++i) {
       const float x = v0.x + i * (pw + pg);
       // rising height like a volume wedge
       const float y = top + (bottom - top) * 0.45f * (1.0f - (float)i / (pips - 1));
       ImU32 c = th.ghost;
-      if (i < lit) c = cfg_.s.muted ? th.dim : (i == lit - 1 ? th.bright : th.accent);
+      if (i < lit) c = muted ? th.dim : (i == lit - 1 ? th.bright : th.accent);
       else if (hov) c = th.faint;
       dl->AddRectFilled({x, y}, {x + pw, bottom}, c);
     }
     char pct[16];
-    snprintf(pct, sizeof(pct), "%d%%", cfg_.s.volume);
+    if (volOk)
+      snprintf(pct, sizeof(pct), "%d%%", volume);
+    else
+      snprintf(pct, sizeof(pct), "—");
     Text(dl, fontBase_, {p.x + w - TextW(fontBase_, pct), v0.y + (h - fontBase_->FontSize) * 0.5f + fs_ * 0.3f},
-         cfg_.s.muted ? th.dim : th.accent, pct);
+         muted || !volOk ? th.dim : th.accent, pct);
   }
   ImGui::SetCursorScreenPos(p);
   ImGui::Dummy({w, h + fs_ * 0.2f});
@@ -664,15 +710,19 @@ void App::DrawTabs(float h) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 p = ImGui::GetCursorScreenPos();
   const float w = ImGui::GetContentRegionAvail().x;
-  const char* labels[] = {T(S::TabStations), T(S::TabSearch), T(S::TabOptions)};
+  const bool pm = cfg_.s.playerMode;
+  const char* labels[] = {pm ? T(S::TabSources) : T(S::TabStations), pm ? T(S::TabOptions) : T(S::TabSearch),
+                          T(S::TabOptions)};
+  const int n = pm ? 2 : 3;
+  int& tab = pm ? playerTab_ : tab_;
   const float gap = fs_ * 0.3f;
-  const float tw = (w - gap * 2) / 3;
-  for (int i = 0; i < 3; ++i) {
+  const float tw = (w - gap * (n - 1)) / n;
+  for (int i = 0; i < n; ++i) {
     ImGui::SetCursorScreenPos({p.x + i * (tw + gap), p.y});
     char id[16];
     snprintf(id, sizeof(id), "##tab%d", i);
-    if (HudButton(id, labels[i], {tw, h}, tab_ == i ? BtnSelected : 0)) {
-      tab_ = i;
+    if (HudButton(id, labels[i], {tw, h}, tab == i ? BtnSelected : 0)) {
+      tab = i;
       learning_ = 0;
       hotkeys_.Apply(hwnd_, cfg_.s.hotkeys);
     }
@@ -1207,19 +1257,27 @@ void App::DrawVrUi() {
   DrawBackground();
   DrawVrHeader(std::round(fs_ * 1.7f));
   ImGui::Dummy({0, fs_ * 0.1f});
-  DrawVrNowPlaying(std::round(fs_ * 4.7f));
+  DrawModeSwitch(std::round(fs_ * 1.5f));
+  ImGui::Dummy({0, fs_ * 0.05f});
+  if (cfg_.s.playerMode)
+    DrawVrMedia(std::round(fs_ * 4.7f));
+  else
+    DrawVrNowPlaying(std::round(fs_ * 4.7f));
   ImGui::Dummy({0, fs_ * 0.05f});
   DrawSignal(std::round(fs_ * 1.0f));
   DrawVrTransport(std::round(fs_ * 2.5f));
   ImGui::Dummy({0, fs_ * 0.15f});
   DrawVrVolume(std::round(fs_ * 2.2f));
-  SectionHeader(fontSmall_, T(S::TabStations));
+  SectionHeader(fontSmall_, T(cfg_.s.playerMode ? S::TabSources : S::TabStations));
 
   const float remaining = ImGui::GetContentRegionAvail().y;
   ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, fs_ * 0.7f);
   ImGui::BeginChild("##vrlist", {0, std::max(remaining, fs_ * 2)}, ImGuiChildFlags_None,
                     ImGuiWindowFlags_NoBackground);
-  DrawVrStations();
+  if (cfg_.s.playerMode)
+    DrawSources(true);
+  else
+    DrawVrStations();
   ImGui::Dummy({0, fs_ * 0.3f});
   ImGui::EndChild();
   ImGui::PopStyleVar();
@@ -1242,7 +1300,8 @@ void App::DrawVrHeader(float h) {
   std::string status;
   ImU32 sc = th.dim;
   const int dots = (int)(time_ * 3) % 4;
-  switch (d) {
+  if (cfg_.s.playerMode) MediaStatusLabel(mediaInfo_, status, sc);
+  else switch (d) {
     case Disp::Stopped: status = T(S::StStopped); break;
     case Disp::Connecting: status = std::string(T(S::StConnecting)) + std::string(dots, '.'); sc = th.mid; break;
     case Disp::Buffering: status = std::string(T(S::StBuffering)) + std::string(dots, '.'); sc = th.mid; break;
@@ -1251,7 +1310,8 @@ void App::DrawVrHeader(float h) {
     case Disp::Error: status = T(S::StError); sc = th.red; break;
   }
   const float r = fs_ * 0.3f;
-  const bool blink = d == Disp::Live || (d != Disp::Stopped && std::fmod(time_, 1.0) < 0.5);
+  const bool blink = cfg_.s.playerMode ? mediaInfo_.Playing()
+                                       : d == Disp::Live || (d != Disp::Stopped && std::fmod(time_, 1.0) < 0.5);
   dl->AddCircleFilled({p.x + r + fs_ * 0.1f, p.y + h * 0.5f}, r, blink ? sc : th.faint);
   Text(dl, fontBase_, {p.x + r * 2 + fs_ * 0.5f, p.y + (h - fontBase_->FontSize) * 0.5f}, sc, status);
 
@@ -1271,7 +1331,7 @@ void App::DrawVrHeader(float h) {
     tag("◆ JOYSTICK", th.bright);
   else if (gazeState_ == joy::Gaze::Looking && joyFocus_ == JoyFocus::Waiting)
     tag("◇ JOYSTICK", th.mid);
-  if (duckGain_ < 0.99f && !cfg_.s.muted) tag(std::string("▼ ") + T(S::Ducked), th.bright);
+  if (duckGain_ < 0.99f && !CurMuted()) tag(std::string("▼ ") + T(S::Ducked), th.bright);
 
   const float y = p.y + h - th.line;
   dl->AddLine({p.x, y}, {p.x + w, y}, th.dim, th.line);
@@ -1322,12 +1382,15 @@ void App::DrawVrTransport(float h) {
   const float gap = fs_ * 0.4f;
   const float side = std::round((w - gap * 2) * 0.3f);
   const float mid = w - gap * 2 - side * 2;
-  const bool any = !cfg_.stations.empty();
-  auto nav = [&](int col) { return (NavFocus(0, col) ? BtnFocus : 0) | (NavFlash(0, col) ? BtnSelected : 0); };
+  const bool pm = cfg_.s.playerMode;
+  const bool any = pm ? mediaInfo_.has : !cfg_.stations.empty();
+  const bool playing = Active();
+  const bool canPlay = pm ? mediaInfo_.has : (hasCurrent_ || any);
+  auto nav = [&](int col) { return (NavFocus(1, col) ? BtnFocus : 0) | (NavFlash(1, col) ? BtnSelected : 0); };
   if (IconButton("##vprev", IcPrev, {side, h}, (any ? 0 : BtnDisabled) | nav(0), 0.34f)) Execute(Cmd::Prev);
   ImGui::SameLine(0, gap);
-  if (IconButton("##vplay", wantPlay_ ? IcStop : IcPlay, {mid, h},
-                 (wantPlay_ ? BtnSelected : 0) | (hasCurrent_ || any ? 0 : BtnDisabled) | nav(1), 0.4f))
+  if (IconButton("##vplay", playing ? (pm ? IcPause : IcStop) : IcPlay, {mid, h},
+                 (playing ? BtnSelected : 0) | (canPlay ? 0 : BtnDisabled) | nav(1), 0.4f))
     Execute(Cmd::PlayStop);
   ImGui::SameLine(0, gap);
   if (IconButton("##vnext", IcNext, {side, h}, (any ? 0 : BtnDisabled) | nav(2), 0.34f)) Execute(Cmd::Next);
@@ -1338,49 +1401,49 @@ void App::DrawVrVolume(float h) {
   const float w = ImGui::GetContentRegionAvail().x;
   const float gap = fs_ * 0.4f;
   const float bw = std::round(h * 1.15f);
+  const int volume = CurVolume();
+  const bool muted = CurMuted();
+  const bool volOk = !cfg_.s.playerMode || mediaVol_.Found();
 
-  auto nav = [&](int col) { return (NavFocus(1, col) ? BtnFocus : 0) | (NavFlash(1, col) ? BtnSelected : 0); };
-  if (HudButton("##vminus", "-", {bw, h}, (cfg_.s.volume > 0 ? 0 : BtnDisabled) | nav(0), fontLarge_)) ChangeVolume(-10);
+  auto nav = [&](int col) { return (NavFocus(2, col) ? BtnFocus : 0) | (NavFlash(2, col) ? BtnSelected : 0); };
+  if (HudButton("##vminus", "-", {bw, h}, (volOk && volume > 0 ? 0 : BtnDisabled) | nav(0), fontLarge_))
+    ChangeVolume(-10);
   ImGui::SameLine(0, gap);
 
   // bar: tap / drag sets the volume, swipe or stick changes it
   const ImVec2 v0 = ImGui::GetCursorScreenPos();
   const float vw = w - bw * 3 - gap * 3;
   ImGui::InvisibleButton("##vbar", {vw, h});
-  const bool hov = ImGui::IsItemHovered();
-  if (ImGui::IsItemActive()) {
+  const bool hov = volOk && ImGui::IsItemHovered();
+  if (volOk && ImGui::IsItemActive()) {
     const float t = std::clamp((ImGui::GetIO().MousePos.x - v0.x) / vw, 0.0f, 1.0f);
     const int v = (int)std::round(t * 10) * 10;
-    if (v != cfg_.s.volume || cfg_.s.muted) {
-      cfg_.s.volume = v;
-      cfg_.s.muted = false;
-      ApplyVolume();
-      MarkDirty();
-    }
+    if (v != volume || muted) SetVolumeTo(v);
   }
   if (hov && ImGui::GetIO().MouseWheel != 0) ChangeVolume(ImGui::GetIO().MouseWheel > 0 ? 5 : -5);
   const int pips = 10;
   const float pg = std::max(2.0f, fs_ * 0.14f);
   const float pw = (vw - pg * (pips - 1)) / pips;
   const float top = v0.y + h * 0.12f, bottom = v0.y + h * 0.88f;
-  const float lit = cfg_.s.volume / 10.0f;
+  const float lit = volOk ? volume / 10.0f : 0.0f;
   for (int i = 0; i < pips; ++i) {
     const float x = v0.x + i * (pw + pg);
     const float y = top + (bottom - top) * 0.5f * (1.0f - (float)i / (pips - 1));
     ImU32 c = hov ? th.faint : th.ghost;
-    if (i + 0.5f < lit) c = cfg_.s.muted ? th.dim : th.accent;
+    if (i + 0.5f < lit) c = muted ? th.dim : th.accent;
     dl->AddRectFilled({x, y}, {x + pw, bottom}, c);
   }
   char pct[16];
-  snprintf(pct, sizeof(pct), "%d%%", cfg_.s.volume);
-  Text(dl, fontSmall_, {v0.x, v0.y + h * 0.12f - fontSmall_->FontSize * 0.3f}, cfg_.s.muted ? th.red : th.bright,
-       cfg_.s.muted ? T(S::Muted) : pct);
+  snprintf(pct, sizeof(pct), "%d%%", volume);
+  Text(dl, fontSmall_, {v0.x, v0.y + h * 0.12f - fontSmall_->FontSize * 0.3f},
+       !volOk ? th.dim : muted ? th.red : th.bright, !volOk ? "—" : muted ? T(S::Muted) : pct);
 
   ImGui::SameLine(0, gap);
-  if (HudButton("##vplus", "+", {bw, h}, (cfg_.s.volume < 100 ? 0 : BtnDisabled) | nav(1), fontLarge_)) ChangeVolume(+10);
+  if (HudButton("##vplus", "+", {bw, h}, (volOk && volume < 100 ? 0 : BtnDisabled) | nav(1), fontLarge_))
+    ChangeVolume(+10);
   ImGui::SameLine(0, gap);
-  if (IconButton("##vmute", cfg_.s.muted ? IcMute : IcSpeaker, {bw, h},
-                 (cfg_.s.muted ? BtnDanger | BtnSelected : 0) | nav(2), 0.42f))
+  if (IconButton("##vmute", muted ? IcMute : IcSpeaker, {bw, h},
+                 (muted ? BtnDanger | BtnSelected : 0) | (volOk ? 0 : BtnDisabled) | nav(2), 0.42f))
     Execute(Cmd::Mute);
 }
 
@@ -1398,7 +1461,7 @@ void App::DrawVrStations() {
     const bool clicked = ImGui::InvisibleButton("##vrow", {w, rh});
     const bool hov = ImGui::IsItemHovered(), held = ImGui::IsItemActive();
     const bool isCurrent = hasCurrent_ && current_.url == st.url;
-    const bool focus = NavFocus(2 + i, 0), flash = NavFlash(2 + i, 0);
+    const bool focus = NavFocus(3 + i, 0), flash = NavFlash(3 + i, 0);
     if (focus && navScroll_) {  // highlighted with the joystick: keep it fully visible
       const float top = ImGui::GetWindowPos().y, bottom = top + ImGui::GetWindowHeight();
       if (a.y < top || b.y > bottom) ImGui::SetScrollHereY(a.y < top ? 0.15f : 0.85f);
@@ -1436,6 +1499,234 @@ void App::DrawVrStations() {
     ImGui::PopID();
   }
   if (hasCurrent_) lastCurrent = current_.url;
+}
+
+// ---------------------------------------------------------------------------
+// player mode panels
+// ---------------------------------------------------------------------------
+
+void App::DrawModeSwitch(float h) {
+  const float w = ImGui::GetContentRegionAvail().x;
+  const float gap = fs_ * 0.3f;
+  const float bw = (w - gap) / 2;
+  const bool pm = cfg_.s.playerMode;
+  auto nav = [&](int col) { return (NavFocus(0, col) ? BtnFocus : 0) | (NavFlash(0, col) ? BtnSelected : 0); };
+  ImFont* f = cur_->vr ? fontBase_ : fontSmall_;
+  if (HudButton("##mradio", T(S::ModeRadio), {bw, h}, (!pm ? BtnSelected : 0) | nav(0), f)) SetMode(false);
+  ImGui::SameLine(0, gap);
+  if (HudButton("##mplayer", T(S::ModePlayer), {bw, h}, (pm ? BtnSelected : 0) | nav(1), f)) SetMode(true);
+}
+
+void App::DrawCover(ImDrawList* dl, const ImVec2& a, const ImVec2& b) {
+  if (coverSrv_) {
+    ImVec2 uv0{0, 0}, uv1{1, 1};  // centre square (video thumbnails are 16:9)
+    if (coverW_ > coverH_) {
+      const float k = (1.0f - (float)coverH_ / coverW_) * 0.5f;
+      uv0.x = k;
+      uv1.x = 1 - k;
+    } else if (coverH_ > coverW_) {
+      const float k = (1.0f - (float)coverW_ / coverH_) * 0.5f;
+      uv0.y = k;
+      uv1.y = 1 - k;
+    }
+    dl->AddImage((ImTextureID)(uintptr_t)coverSrv_.get(), a, b, uv0, uv1);
+    dl->AddRect(a, b, th.mid, 0, 0, th.line);
+    return;
+  }
+  const float c = (b.x - a.x) * 0.12f;
+  CutFill(dl, a, b, c, th.ghost);
+  CutFrame(dl, a, b, c, th.dim, th.line);
+  const char* note = "♪";
+  ImFont* f = fontLarge_;
+  Text(dl, f, {(a.x + b.x - TextW(f, note)) * 0.5f, (a.y + b.y - f->FontSize) * 0.5f}, th.dim, note);
+}
+
+void App::DrawProgress(ImDrawList* dl, const ImVec2& p, float w) {
+  if (mediaInfo_.duration <= 0) return;
+  const double pos = MediaPos(), dur = mediaInfo_.duration;
+  auto fmt = [](double s) {
+    const int t = (int)s;
+    char buf[16];
+    if (t >= 3600)
+      snprintf(buf, sizeof(buf), "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60);
+    else
+      snprintf(buf, sizeof(buf), "%d:%02d", t / 60, t % 60);
+    return std::string(buf);
+  };
+  const std::string text = fmt(pos) + " / " + fmt(dur);
+  const float tw = TextW(fontSmall_, text);
+  Text(dl, fontSmall_, {p.x + w - tw, p.y - fontSmall_->FontSize * 0.55f}, th.mid, text);
+  const float bw = w - tw - fs_ * 0.6f;
+  if (bw < fs_ * 2) return;
+  const float bh = std::max(3.0f, fs_ * 0.22f);
+  dl->AddRectFilled({p.x, p.y - bh * 0.5f}, {p.x + bw, p.y + bh * 0.5f}, th.faint);
+  dl->AddRectFilled({p.x, p.y - bh * 0.5f}, {p.x + bw * (float)(pos / dur), p.y + bh * 0.5f}, th.accent);
+}
+
+void App::DrawMediaPanel(float h) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const ImVec2 p = ImGui::GetCursorScreenPos();
+  const float w = ImGui::GetContentRegionAvail().x;
+  const float tabH = std::round(fontSmall_->FontSize * 1.45f);
+  const ImVec2 a{p.x, p.y + tabH}, b{p.x + w, p.y + h};
+  const float cut = fs_ * 0.9f;
+
+  const char* title = T(S::MediaPanel);
+  const float tabW = TextW(fontSmall_, title) + fs_ * 1.6f;
+  {
+    const ImVec2 t[] = {{p.x, p.y}, {p.x + tabW, p.y}, {p.x + tabW + tabH, p.y + tabH}, {p.x, p.y + tabH}};
+    dl->AddConvexPolyFilled(t, 4, th.accent);
+    Text(dl, fontSmall_, {p.x + fs_ * 0.5f, p.y + (tabH - fontSmall_->FontSize) * 0.5f}, th.ink, title);
+  }
+  CutFill(dl, a, b, cut, th.ghost);
+  CutFrame(dl, a, b, cut, th.mid, th.line);
+
+  {  // status chip (top right): program + state
+    std::string status;
+    ImU32 sc = th.dim;
+    MediaStatusLabel(mediaInfo_, status, sc);
+    if (mediaInfo_.has) status = Upper(mediaInfo_.app) + "  ·  " + status;
+    const float sw = TextW(fontSmall_, status);
+    const float dotR = fontSmall_->FontSize * 0.28f;
+    const float x = b.x - fs_ * 0.8f - sw;
+    const float y = p.y + (tabH - fontSmall_->FontSize) * 0.5f;
+    dl->AddCircleFilled({x - dotR * 2.2f, y + fontSmall_->FontSize * 0.52f}, dotR, mediaInfo_.Playing() ? sc : th.faint);
+    Text(dl, fontSmall_, {x, y}, sc, status);
+  }
+
+  const float pad = fs_ * 0.9f;
+  if (!mediaInfo_.has) {
+    const float y = a.y + fs_ * 0.55f;
+    Text(dl, fontLarge_, {a.x + pad, y}, th.dim, Ellipsize(fontLarge_, T(S::MediaNone), w - pad * 2));
+    ImGui::SetCursorScreenPos({a.x + pad, y + fontLarge_->FontSize * 1.35f});
+    ImGui::PushTextWrapPos(b.x - pad);
+    ImGui::PushStyleColor(ImGuiCol_Text, th.dim);
+    ImGui::TextWrapped("%s", T(S::MediaNoneHint));
+    ImGui::PopStyleColor();
+    ImGui::PopTextWrapPos();
+    ImGui::SetCursorScreenPos(p);
+    ImGui::Dummy({w, h});
+    return;
+  }
+
+  const float cs = (b.y - a.y) - fs_ * 1.1f;
+  const ImVec2 c0{a.x + pad * 0.8f, a.y + ((b.y - a.y) - cs) * 0.5f}, c1{c0.x + cs, c0.y + cs};
+  DrawCover(dl, c0, c1);
+  const float tx = c1.x + fs_ * 0.9f;
+  const float innerW = b.x - pad - tx;
+  float y = a.y + fs_ * 0.45f;
+  const bool noTitle = mediaInfo_.title.empty();
+  Text(dl, fontLarge_, {tx, y}, noTitle ? th.dim : th.bright,
+       Ellipsize(fontLarge_, noTitle ? T(S::MediaNoTitle) : mediaInfo_.title, innerW));
+  y += fontLarge_->FontSize * 1.2f;
+  Marquee(dl, fontBase_, {tx, y}, innerW, th.accent, mediaInfo_.artist, time_);
+  y += fontBase_->FontSize * 1.35f;
+  if (!mediaInfo_.album.empty())
+    Text(dl, fontSmall_, {tx, y}, th.mid, Ellipsize(fontSmall_, mediaInfo_.album, innerW));
+  DrawProgress(dl, {tx, b.y - fs_ * 0.75f}, innerW);
+  ImGui::SetCursorScreenPos(p);
+  ImGui::Dummy({w, h});
+}
+
+void App::DrawVrMedia(float h) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const ImVec2 a = ImGui::GetCursorScreenPos();
+  const float w = ImGui::GetContentRegionAvail().x;
+  const ImVec2 b{a.x + w, a.y + h};
+  const float cut = fs_ * 0.8f;
+  CutFill(dl, a, b, cut, th.ghost);
+  CutFrame(dl, a, b, cut, th.mid, th.line);
+  const float pad = fs_ * 0.6f;
+  if (!mediaInfo_.has) {
+    float y = a.y + fs_ * 0.35f;
+    Text(dl, fontLarge_, {a.x + pad, y}, th.dim, Ellipsize(fontLarge_, T(S::MediaNone), w - pad * 2));
+    y += fontLarge_->FontSize * 1.25f;
+    for (const auto& l : WrapLines(fontBase_, T(S::MediaNoneHint), w - pad * 2, 2)) {
+      Text(dl, fontBase_, {a.x + pad, y}, th.dim, l);
+      y += fontBase_->FontSize * 1.2f;
+    }
+    ImGui::Dummy({w, h});
+    return;
+  }
+  const float cs = h - fs_ * 0.9f;
+  const ImVec2 c0{a.x + pad * 0.75f, a.y + (h - cs) * 0.5f}, c1{c0.x + cs, c0.y + cs};
+  DrawCover(dl, c0, c1);
+  const float tx = c1.x + fs_ * 0.6f;
+  const float innerW = b.x - pad - tx;
+  float y = a.y + fs_ * 0.3f;
+  const bool noTitle = mediaInfo_.title.empty();
+  Text(dl, fontLarge_, {tx, y}, noTitle ? th.dim : th.bright,
+       Ellipsize(fontLarge_, noTitle ? T(S::MediaNoTitle) : mediaInfo_.title, innerW));
+  y += fontLarge_->FontSize * 1.2f;
+  Text(dl, fontBase_, {tx, y}, th.accent, Ellipsize(fontBase_, mediaInfo_.artist, innerW));
+  DrawProgress(dl, {tx, b.y - fs_ * 0.65f}, innerW);
+  ImGui::Dummy({w, h});
+}
+
+// The programs that can be controlled (desktop tab and VR list): automatic, then each media session.
+void App::DrawSources(bool vr) {
+  const float w = ImGui::GetContentRegionAvail().x;
+  const float rh = std::round(fs_ * (vr ? 1.85f : 2.3f));
+  const auto& src = mediaInfo_.sources;
+  for (int i = 0; i <= (int)src.size(); ++i) {
+    const bool autoRow = i == 0;
+    const std::string id = autoRow ? std::string() : src[i - 1].id;
+    const bool selected = cfg_.s.mediaSource == id;
+    const bool controlled = !autoRow && mediaInfo_.has && mediaInfo_.id == id;
+    const bool playing = !autoRow && src[i - 1].playing;
+    ImGui::PushID(1000 + i);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 a = ImGui::GetCursorScreenPos(), b{a.x + w, a.y + rh};
+    const bool clicked = ImGui::InvisibleButton("##src", {w, rh});
+    const bool hov = ImGui::IsItemHovered(), held = ImGui::IsItemActive();
+    const bool focus = vr && NavFocus(3 + i, 0), flash = vr && NavFlash(3 + i, 0);
+    if (focus && navScroll_) {
+      const float top = ImGui::GetWindowPos().y, bottom = top + ImGui::GetWindowHeight();
+      if (a.y < top || b.y > bottom) ImGui::SetScrollHereY(a.y < top ? 0.15f : 0.85f);
+      navScroll_ = false;
+    }
+    const float cut = fs_ * 0.5f;
+    if (selected)
+      CutFill(dl, a, b, cut, Rgb(cfg_.s.hud, 1.0f, held || flash ? 0.45f : 0.28f));
+    else if (hov || held || focus || flash)
+      CutFill(dl, a, b, cut, held || flash ? th.faint : th.ghost);
+    if (hov || selected) CutFrame(dl, a, b, cut, th.accent, th.line);
+    if (focus) {
+      const float t = std::max(2.0f, fs_ * 0.12f);
+      CutFrame(dl, {a.x + t * 0.5f, a.y + t * 0.5f}, {b.x - t * 0.5f, b.y - t * 0.5f}, cut, th.bright, t);
+    }
+    const float lx = a.x + fs_ * 0.5f;
+    if (playing) {  // small level bars like the playing station
+      for (int k = 0; k < 3; ++k) {
+        const float hh = rh * (0.15f + 0.3f * (0.5f + 0.5f * (float)std::sin(time_ * (6 + k * 1.7) + k * 2)));
+        const float x = lx + k * fs_ * 0.35f;
+        dl->AddRectFilled({x, a.y + rh * 0.72f - hh}, {x + fs_ * 0.22f, a.y + rh * 0.72f}, th.bright);
+      }
+    } else if (controlled) {
+      dl->AddCircleFilled({lx + fs_ * 0.35f, a.y + rh * 0.5f}, fs_ * 0.18f, th.accent);
+    }
+    const float tx = lx + fs_ * 1.4f;
+    std::string right;
+    if (autoRow && selected && mediaInfo_.has) right = "→ " + mediaInfo_.app;
+    else if (controlled) right = "◆";
+    const float rw = right.empty() ? 0 : TextW(fontSmall_, right) + fs_ * 0.6f;
+    Text(dl, fontBase_, {tx, a.y + (rh - fontBase_->FontSize) * 0.5f}, selected || focus ? th.bright : th.accent,
+         Ellipsize(fontBase_, autoRow ? T(S::SrcAuto) : src[i - 1].app, b.x - tx - fs_ * 0.5f - rw));
+    if (!right.empty())
+      Text(dl, fontSmall_, {b.x - rw, a.y + (rh - fontSmall_->FontSize) * 0.5f}, th.mid, right);
+    if (clicked) SetMediaSource(id);
+    ImGui::PopID();
+  }
+  if (src.empty()) {
+    ImGui::Dummy({0, fs_ * 0.2f});
+    WrappedText(th.dim, T(S::MediaNoneHint));
+  }
+  if (!vr) {
+    ImGui::Dummy({0, fs_ * 0.3f});
+    ImGui::PushFont(fontSmall_);
+    WrappedText(th.mid, T(S::SourcesHint));
+    ImGui::PopFont();
+  }
 }
 
 // ---------------------------------------------------------------------------

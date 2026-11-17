@@ -21,6 +21,8 @@ there with controllers or hand tracking.
 - **Signal display**, segmented volume bar, mute
 - Free **HUD colour** (like the in-game HUD colour), **display size** 60–250 %
 - **Global hotkeys** (they work while Elite has the focus), the keyboard's **media keys** and the Windows media overlay
+- **Player mode**: remote for YouTube Music (browser or app), Spotify and any other program Windows knows as
+  media playback – title, artist, cover, progress, play/pause, next/previous, the program's volume and ducking
 - **Joystick in VR**: look at the VR window, move the highlight with the coolie hat and press with the trigger
   (any button / axis can be assigned); look away and the joystick belongs to the game again
 - **Remote control from the command line**, e.g. for VoiceAttack, EDCoPilot, Stream Deck or HOTAS software
@@ -73,6 +75,22 @@ Under *Options → Lower for speech* (level adjustable, default **30 %** of the 
 
 Tip: if EDCoPilot speaks the announcements instead of the game, the exact first option covers them.
 
+## Player mode (YouTube Music, Spotify …)
+
+**RADIO | PLAYER** at the top of both windows switches the mode. *Player* controls another music program through
+the Windows media sessions – the same ones the Windows media overlay shows: YouTube Music in the browser (Chrome,
+Edge, Firefox …) or as a desktop app, Spotify, Media Player and others.
+
+- Title, artist, album, cover and progress of the current track; play/pause, next, previous
+- Volume and mute act on the program's volume in the Windows volume mixer. With a browser that is the whole
+  browser (all tabs).
+- *Lower for speech* lowers the program too, and restores its volume afterwards
+- Hotkeys, the command line and the joystick control the player in this mode; the keyboard's media keys go
+  straight to the program
+- *SOURCES* lists every program with a media session. *Automatic* takes whatever plays right now; pick a
+  program to stick with it.
+- Switching to the player stops the radio; switching back pauses the program.
+
 ## Joystick in VR
 
 While you look at the VR window in VR, the joystick controls the radio. Default: the **coolie hat** (POV hat) of the
@@ -80,7 +98,7 @@ first joystick that has one moves the highlight, its **trigger** (button 1) pres
 
 | Input (default) | Action |
 |---|---|
-| Hat ↑ / ↓ | highlight: play controls → volume → station list (wraps around) |
+| Hat ↑ / ↓ | highlight: RADIO / PLAYER → play controls → volume → list (wraps around) |
 | Hat ← / → | highlight within a row: previous / play-stop / next, volume − / + / mute |
 | Trigger | press the highlighted button; on a station: play it (stop if it is playing) |
 

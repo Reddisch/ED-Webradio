@@ -22,6 +22,9 @@ und lässt sich dort mit Controller oder Handtracking bedienen.
 - **HUD-Farbe** frei wählbar (wie die HUD-Farbe im Spiel), **Anzeigegröße** 60–250 %
 - **Globale Tastenkürzel** (funktionieren, während Elite den Fokus hat), **Medientasten** der Tastatur und das
   Windows-Medien-Overlay
+- **Player-Modus**: Fernbedienung für YouTube Music (Browser oder App), Spotify und jedes andere Programm, das
+  Windows als Medienwiedergabe kennt – Titel, Interpret, Cover, Fortschritt, Play/Pause, vor/zurück,
+  Lautstärke des Programms und Absenken
 - **Joystick im VR**: VR-Fenster ansehen, mit dem Coolie-Hat die Markierung bewegen, mit dem Trigger drücken
   (jede Taste / Achse belegbar); schaut man weg, gehört der Joystick wieder dem Spiel
 - **Fernsteuerung per Kommandozeile** – z. B. für VoiceAttack, EDCoPilot, Stream Deck oder HOTAS-Software
@@ -77,6 +80,22 @@ Unter *Optionen → Absenken bei Sprache* (Stufe einstellbar, Standard **30 %** 
 
 Tipp: Lässt man die Ansagen von EDCoPilot sprechen statt vom Spiel, greift die genaue erste Variante.
 
+## Player-Modus (YouTube Music, Spotify …)
+
+**RADIO | PLAYER** oben in beiden Fenstern schaltet um. *Player* steuert ein anderes Musikprogramm über die
+Windows-Mediensitzungen – dieselben, die das Windows-Medien-Overlay zeigt: YouTube Music im Browser (Chrome, Edge,
+Firefox …) oder als Desktop-App, Spotify, Media Player und andere.
+
+- Titel, Interpret, Album, Cover und Fortschritt des laufenden Titels; Play/Pause, weiter, zurück
+- Lautstärke und Stumm wirken auf die Lautstärke des Programms im Windows-Lautstärkemixer. Beim Browser ist das
+  der ganze Browser (alle Tabs).
+- *Absenken bei Sprache* senkt auch das Programm ab und stellt die Lautstärke danach wieder her
+- Tastenkürzel, Kommandozeile und Joystick steuern in diesem Modus den Player; die Medientasten der Tastatur gehen
+  direkt an das Programm
+- *QUELLEN* zeigt alle Programme mit Mediensitzung. *Automatisch* nimmt, was gerade spielt; wählt man ein
+  Programm, bleibt es dabei.
+- Umschalten auf den Player stoppt das Radio; zurück aufs Radio pausiert das Programm.
+
 ## Joystick im VR
 
 Solange man das VR-Fenster im VR ansieht, steuert der Joystick das Radio. Standard: der **Coolie-Hat** (POV-Hat) des
@@ -84,7 +103,7 @@ ersten Joysticks, der einen hat, bewegt die Markierung, sein **Trigger** (Taste 
 
 | Eingabe (Standard) | Wirkung |
 |---|---|
-| Hat ↑ / ↓ | Markierung: Wiedergabe → Lautstärke → Senderliste (am Ende geht es oben weiter) |
+| Hat ↑ / ↓ | Markierung: RADIO / PLAYER → Wiedergabe → Lautstärke → Liste (am Ende geht es oben weiter) |
 | Hat ← / → | Markierung in der Zeile: zurück / Abspielen-Stopp / weiter, Lautstärke − / + / Stumm |
 | Trigger | markierten Knopf drücken; auf einem Sender: abspielen (läuft er schon: stoppen) |
 
@@ -173,6 +192,7 @@ src/
   RadioBrowser.*    Sendersuche (radio-browser.info)
   Http.*            WinHTTP, Playlists auflösen
   Joystick.*        Joystick (WinMM), Blickrichtung aus ED Overlay Board, Fokuswechsel
+  Media.*           Player-Modus: Windows-Mediensitzungen, Cover, Lautstärke des Programms
   Config.*, Hotkeys.*, Lang.h, Log.*
 ```
 

@@ -98,7 +98,29 @@
   X(VrText, "Textgröße", "Text size")                                                                    \
   X(VrFront, "ZEIGEN", "SHOW")                                                                           \
   X(ToBack, "In den Hintergrund", "Send to back")                                                        \
-  X(Quit, "Beenden", "Quit")                                                                               X(JoySection, "JOYSTICK IM VR-FENSTER", "JOYSTICK IN THE VR WINDOW")                                     X(JoyEnable, "Per Joystick steuern, solange man das VR-Fenster ansieht",                                   "Control with the joystick while looking at the VR window")                                            X(JoyTakeFocus, "Elite solange den Fokus nehmen (Elite ignoriert dann den Joystick)",                      "Take the focus from Elite meanwhile (Elite then ignores the joystick)")                               X(JoyPress, "TASTE / HAT / ACHSE …", "BUTTON / HAT / AXIS …")                                            X(JoyButton, "Taste", "Button")                                                                        \
+  X(Quit, "Beenden", "Quit")                                                                             \
+  X(ModeRadio, "RADIO", "RADIO")                                                                         \
+  X(ModePlayer, "PLAYER", "PLAYER")                                                                      \
+  X(MediaPanel, "WIEDERGABE", "PLAYBACK")                                                                \
+  X(MediaNone, "KEINE MUSIK-APP", "NO MUSIC APP")                                                        \
+  X(MediaNoneHint, "YouTube Music (Browser oder App), Spotify o. ä. starten - es erscheint hier, sobald es spielt.", \
+    "Start YouTube Music (browser or app), Spotify or similar - it shows up here as soon as it plays.")   \
+  X(MediaNoTitle, "Kein Titel", "No title")                                                              \
+  X(MsPlaying, "SPIELT", "PLAYING")                                                                      \
+  X(MsPaused, "PAUSE", "PAUSED")                                                                         \
+  X(MsStopped, "GESTOPPT", "STOPPED")                                                                    \
+  X(MsChanging, "LÄDT", "LOADING")                                                                       \
+  X(MsNone, "KEINE QUELLE", "NO SOURCE")                                                                 \
+  X(TabSources, "QUELLEN", "SOURCES")                                                                    \
+  X(SrcAuto, "AUTOMATISCH  ·  was gerade spielt", "AUTOMATIC  ·  whatever plays")                        \
+  X(SourcesHint,                                                                                         \
+    "Alle Programme, die Windows als Medienwiedergabe kennt (wie im Medien-Overlay): YouTube Music im "  \
+    "Browser oder als App, Spotify, Media Player … Die Lautstärke ist die des Programms im "              \
+    "Windows-Lautstärkemixer - beim Browser gilt sie für alle Tabs. Absenken bei Sprache wirkt auch hier.", \
+    "All programs Windows knows as media playback (as in the media overlay): YouTube Music in the "       \
+    "browser or as an app, Spotify, Media Player … The volume is the program's volume in the Windows "    \
+    "volume mixer - with a browser it applies to all tabs. Lowering for speech works here too.")        \
+  X(VolNotFound, "LAUTSTÄRKE NICHT GEFUNDEN", "VOLUME NOT FOUND")                                                                               X(JoySection, "JOYSTICK IM VR-FENSTER", "JOYSTICK IN THE VR WINDOW")                                     X(JoyEnable, "Per Joystick steuern, solange man das VR-Fenster ansieht",                                   "Control with the joystick while looking at the VR window")                                            X(JoyTakeFocus, "Elite solange den Fokus nehmen (Elite ignoriert dann den Joystick)",                      "Take the focus from Elite meanwhile (Elite then ignores the joystick)")                               X(JoyPress, "TASTE / HAT / ACHSE …", "BUTTON / HAT / AXIS …")                                            X(JoyButton, "Taste", "Button")                                                                        \
   X(NavUp, "Menü hoch", "Menu up")                                                                       \
   X(NavDown, "Menü runter", "Menu down")                                                                 \
   X(NavLeft, "Menü links", "Menu left")                                                                  \

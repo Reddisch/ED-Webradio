@@ -168,6 +168,16 @@ void Player::SetMediaInfo(const std::string& title, const std::string& artist, b
   }
 }
 
+void Player::SetOverlayEnabled(bool on) {
+  if (!smtc_) return;
+  try {
+    smtc_.IsEnabled(on);
+    smtcPlaying_ = -1;
+    smtcTitle_.clear();
+  } catch (...) {
+  }
+}
+
 // ---------------------------------------------------------------------------
 
 AudioMeter::~AudioMeter() { Release(); }

@@ -5,6 +5,7 @@
 #include "Hotkeys.h"
 #include "Icy.h"
 #include "Joystick.h"
+#include "Media.h"
 #include "Player.h"
 #include "RadioBrowser.h"
 
@@ -18,6 +19,8 @@
 #include <vector>
 
 struct ImFont;
+struct ImDrawList;
+struct ImVec2;
 struct ImGuiContext;
 
 constexpr UINT WM_APP_RESOLVED = WM_APP + 4;  // wParam: generation, lParam: std::string* (stream URL)
@@ -93,6 +96,25 @@ class App {
   bool NavFocus(int row, int col) const;  // highlighted by the joystick (row 0 transport, 1 volume, 2+ stations)
   bool NavFlash(int row, int col) const;  // just pressed with the joystick
   void DrawJoystickOptions(float w, float gap, float bh);
+  int NavListCount() const;  // rows below volume: stations or (automatic + sources)
+  int NavCols(int row) const;
+
+  // player mode (remote for YouTube Music, Spotify ... via the Windows media sessions)
+  void SetMode(bool player);
+  void SetMediaSource(const std::string& id);
+  void MediaExecute(Cmd c);
+  void UpdateMedia(double now);
+  int CurVolume() const;  // radio volume or the controlled program's volume
+  bool CurMuted() const;
+  void SetVolumeTo(int v);
+  bool Active() const;     // radio playing / program playing
+  double MediaPos() const;  // seconds, estimated between the updates
+  void DrawModeSwitch(float h);
+  void DrawMediaPanel(float h);
+  void DrawVrMedia(float h);
+  void DrawSources(bool vr);
+  void DrawCover(ImDrawList* dl, const ImVec2& a, const ImVec2& b);
+  void DrawProgress(ImDrawList* dl, const ImVec2& p, float w);  // p.y = centre line
   void DrawDuckingOptions(float w, float gap, float bh);
   void OnPlayerEvent(WPARAM kind);
   void Tick();
@@ -174,8 +196,18 @@ class App {
   std::string duckNamesText_;  // editor text for the program list
   double lastTick_ = 0;
 
+  // player mode
+  MediaRemote media_;
+  MediaInfo mediaInfo_;
+  MediaVolume mediaVol_;
+  winrt::com_ptr<ID3D11ShaderResourceView> coverSrv_;
+  uint64_t coverVer_ = 0;
+  int coverW_ = 0, coverH_ = 0;
+  double mediaKeepUntil_ = 0;  // keep polling a moment after leaving the player mode (pause command)
+
   // UI state
   int tab_ = 0;
+  int playerTab_ = 0;
   int selected_ = -1;
   bool renaming_ = false;
   bool renameFocus_ = false;
@@ -203,7 +235,7 @@ class App {
   std::vector<int> joyHeld_;    // Cmds whose inputs are held (live display)
   int joyLearning_ = 0;         // Cmd being learned, 0 = none
   joy::Snapshots joyBaseline_;
-  int navRow_ = 0, navCol_ = 1;  // highlight in the VR window: starts on play / stop
+  int navRow_ = 1, navCol_ = 1;  // highlight in the VR window: starts on play / stop
   bool navScroll_ = false;        // scroll the highlighted station into view
   int flashRow_ = -1, flashCol_ = -1;
   double flashUntil_ = 0;

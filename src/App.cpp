@@ -32,6 +32,16 @@ constexpr int kMinWidth = 380, kMinHeight = 600;
 constexpr int kVrDefaultWidth = 560, kVrDefaultHeight = 820;
 constexpr int kVrMinWidth = 300, kVrMinHeight = 360;
 
+// VR window text size: follows the width (a bigger window = sharper in VR, same layout), but never so
+// big that the list below the controls shows fewer than 3 entries. Everything above the list takes
+// about 20 text heights, 3 list rows about 6.5.
+constexpr float kVrHeightInFonts = 26.8f;
+float VrFontSize(const Surface& s, float scale) {
+  const float byWidth = s.width / 19.0f * scale;
+  const float byHeight = s.height / kVrHeightInFonts;
+  return std::round(std::clamp(std::min(byWidth, byHeight), 12.0f, 96.0f));
+}
+
 // Restores the previous ImGui context when leaving the scope (window messages can arrive while the
 // other window's frame is being built).
 struct ContextGuard {
@@ -71,6 +81,12 @@ int App::Run(HINSTANCE instance, int show) {
                 MB_ICONWARNING);
   ApplyVolume();
   hotkeys_.Apply(hwnd_, cfg_.s.hotkeys);
+  media_.Start();
+  media_.SetPreferred(cfg_.s.mediaSource);
+  if (cfg_.s.playerMode) {
+    player_.SetOverlayEnabled(false);
+    media_.SetActive(true);
+  }
 
   if (!cfg_.s.lastUrl.empty()) {
     const int i = cfg_.Find(cfg_.s.lastUrl);
@@ -84,7 +100,8 @@ int App::Run(HINSTANCE instance, int show) {
     }
     hasCurrent_ = true;
   }
-  if ((cfg_.s.autoplay || startCommand == Cmd::Play || startCommand == Cmd::PlayStop) && hasCurrent_)
+  if (!cfg_.s.playerMode && (cfg_.s.autoplay || startCommand == Cmd::Play || startCommand == Cmd::PlayStop) &&
+      hasCurrent_)
     PlayStation(current_);
 
   while (running_) {
@@ -108,6 +125,9 @@ int App::Run(HINSTANCE instance, int show) {
   }
 
   ReleaseFocus();
+  mediaVol_.Restore();
+  media_.Stop();
+  coverSrv_ = nullptr;
   icy_.Stop();
   player_.Shutdown();
   hotkeys_.Clear();
@@ -308,7 +328,7 @@ void App::RenderSurface(Surface& s, float dt) {
     CreateTarget(s);
   }
   // VR window: the text scales with the window width (a bigger window = sharper in VR, same layout)
-  if (s.vr && !s.inSizeMove && std::abs(s.builtFor - (float)s.width) > 1.0f) s.fontsPending = true;
+  if (s.vr && !s.inSizeMove && VrFontSize(s, cfg_.s.vrScale) != s.fs) s.fontsPending = true;
   if (s.fontsPending) {
     s.fontsPending = false;
     BuildFonts(s);
@@ -343,7 +363,7 @@ void App::BuildFonts(Surface& s) {
   io.Fonts->Clear();
   if (s.vr) {
     s.builtFor = (float)s.width;
-    s.fs = std::round(std::clamp(s.width / 19.0f * cfg_.s.vrScale, 12.0f, 96.0f));
+    s.fs = VrFontSize(s, cfg_.s.vrScale);
   } else {
     s.fs = std::round(19.0f * cfg_.s.uiScale * s.dpiScale);
   }
@@ -646,6 +666,10 @@ LRESULT App::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 // ---------------------------------------------------------------------------
 
 void App::Execute(Cmd c) {
+  if (cfg_.s.playerMode) {
+    MediaExecute(c);
+    return;
+  }
   switch (c) {
     case Cmd::PlayStop:
       if (wantPlay_)
@@ -725,6 +749,10 @@ void App::Step(int dir) {
 }
 
 void App::ChangeVolume(int delta) {
+  if (cfg_.s.playerMode) {
+    if (mediaVol_.Found()) mediaVol_.SetVolume(std::clamp(mediaVol_.Volume() + delta, 0, 100));
+    return;
+  }
   cfg_.s.volume = std::clamp(cfg_.s.volume + delta, 0, 100);
   if (delta > 0) cfg_.s.muted = false;
   ApplyVolume();
@@ -779,6 +807,7 @@ void App::Tick() {
     }
   }
   const bool playing = wantPlay_ && player_.GetState() == Player::State::Playing;
+  UpdateMedia(now);
   UpdateDucking(now);
   UpdateJoystick(now);
   meter_.Update(playing);
@@ -787,8 +816,9 @@ void App::Tick() {
     const auto info = icy_.Get();
     if (info.version != icyInfo_.version) icyInfo_ = info;
   }
-  player_.SetMediaInfo(icyInfo_.title.empty() ? CurrentName() : icyInfo_.title,
-                       icyInfo_.title.empty() ? "ED Webradio" : CurrentName(), wantPlay_);
+  if (!cfg_.s.playerMode)
+    player_.SetMediaInfo(icyInfo_.title.empty() ? CurrentName() : icyInfo_.title,
+                         icyInfo_.title.empty() ? "ED Webradio" : CurrentName(), wantPlay_);
   if (dirty_ && now - dirtySince_ > 1.5) {
     dirty_ = false;
     cfg_.Save(cfgPath_);
@@ -853,6 +883,7 @@ void App::UpdateDucking(double now) {
   const float rate = target < duckGain_ ? dt / 0.3f : dt / 1.5f;
   duckGain_ += std::clamp(target - duckGain_, -rate, rate);
   if (std::abs(duckGain_ - appliedGain_) > 0.004f) ApplyVolume();
+  mediaVol_.ApplyDuck(cfg_.s.playerMode ? duckGain_ : 1.0f);  // the controlled program is lowered too
 }
 
 // ---------------------------------------------------------------------------
@@ -901,42 +932,55 @@ void App::ApplyJoyDefaults() {
   }
 }
 
-// Highlight in the VR window: row 0 = previous / play-stop / next, row 1 = volume - / + / mute,
-// row 2 + i = station i.
+// Highlight in the VR window: row 0 = radio / player, row 1 = previous / play / next, row 2 = volume - / + / mute,
+// row 3 + i = station i (player: automatic, then the programs).
+int App::NavListCount() const {
+  return cfg_.s.playerMode ? 1 + (int)mediaInfo_.sources.size() : (int)cfg_.stations.size();
+}
+
+int App::NavCols(int row) const { return row == 0 ? 2 : row < 3 ? 3 : 1; }
+
 void App::JoyNavigate(int action) {
-  const int rows = 2 + (int)cfg_.stations.size();
+  const int rows = 3 + NavListCount();
   navRow_ = std::clamp(navRow_, 0, rows - 1);
+  const int cols = NavCols(navRow_);
+  const int col = std::min(navCol_, cols - 1);
   switch (action) {
     case NavUp: navRow_ = navRow_ > 0 ? navRow_ - 1 : rows - 1; break;
     case NavDown: navRow_ = navRow_ < rows - 1 ? navRow_ + 1 : 0; break;
     case NavLeft:
-      if (navRow_ < 2) navCol_ = (navCol_ + 2) % 3;
+      if (cols > 1) navCol_ = (col + cols - 1) % cols;
       break;
     case NavRight:
-      if (navRow_ < 2) navCol_ = (navCol_ + 1) % 3;
+      if (cols > 1) navCol_ = (col + 1) % cols;
       break;
     default: break;
   }
-  navCol_ = std::clamp(navCol_, 0, 2);
   navScroll_ = true;
 }
 
 void App::JoyPress() {
-  navRow_ = std::clamp(navRow_, 0, 1 + (int)cfg_.stations.size());
+  navRow_ = std::clamp(navRow_, 0, 2 + NavListCount());
+  const int col = std::min(navCol_, NavCols(navRow_) - 1);
   flashRow_ = navRow_;
-  flashCol_ = navRow_ < 2 ? navCol_ : 0;
+  flashCol_ = NavCols(navRow_) > 1 ? col : 0;
   flashUntil_ = NowSeconds() + 0.18;
   if (navRow_ == 0) {
-    Execute(navCol_ == 0 ? Cmd::Prev : navCol_ == 1 ? Cmd::PlayStop : Cmd::Next);
+    SetMode(col == 1);
   } else if (navRow_ == 1) {
-    if (navCol_ == 0)
+    Execute(col == 0 ? Cmd::Prev : col == 1 ? Cmd::PlayStop : Cmd::Next);
+  } else if (navRow_ == 2) {
+    if (col == 0)
       ChangeVolume(-10);
-    else if (navCol_ == 1)
+    else if (col == 1)
       ChangeVolume(+10);
     else
       Execute(Cmd::Mute);
+  } else if (cfg_.s.playerMode) {
+    const int i = navRow_ - 3;
+    SetMediaSource(i == 0 ? std::string() : mediaInfo_.sources[i - 1].id);
   } else {
-    const Station st = cfg_.stations[navRow_ - 2];
+    const Station st = cfg_.stations[navRow_ - 3];
     if (hasCurrent_ && current_.url == st.url && wantPlay_)
       StopPlayback();
     else
@@ -945,9 +989,9 @@ void App::JoyPress() {
 }
 
 bool App::NavFocus(int row, int col) const {
-  if (!joyActive_) return false;
-  const int r = std::clamp(navRow_, 0, 1 + (int)cfg_.stations.size());
-  return r == row && (row >= 2 || navCol_ == col);
+  if (!joyActive_ || !cur_ || !cur_->vr) return false;
+  const int r = std::clamp(navRow_, 0, 2 + NavListCount());
+  return r == row && (NavCols(r) == 1 || std::min(navCol_, NavCols(r) - 1) == col);
 }
 
 bool App::NavFlash(int row, int col) const { return time_ < flashUntil_ && flashRow_ == row && flashCol_ == col; }
@@ -1010,7 +1054,7 @@ void App::UpdateJoystick(double now) {
     if (looking && joyFocus_ != JoyFocus::Waiting) {
       joyActive_ = true;
       std::vector<int> repeating = {(int)Cmd::VolUp, (int)Cmd::VolDown, NavUp, NavDown, NavLeft, NavRight};
-      if (navRow_ == 1 && navCol_ < 2) repeating.push_back(NavSelect);  // volume - / + repeat while held
+      if (navRow_ == 2 && navCol_ < 2) repeating.push_back(NavSelect);  // volume - / + repeat while held
       for (int a : joyRepeater_.Update(joyHeld_, repeating, now)) {
         if (a == NavSelect)
           JoyPress();
@@ -1053,4 +1097,105 @@ App::JoyFocus App::UpdateFocus(bool looking, double now) {
 
 void App::ReleaseFocus() {
   if (focusSwitch_.Holding()) focusSwitch_.GiveBack();
+}
+
+// ---------------------------------------------------------------------------
+// player mode: YouTube Music, Spotify ... through the Windows media sessions
+// ---------------------------------------------------------------------------
+
+void App::SetMode(bool player) {
+  if (cfg_.s.playerMode == player) return;
+  cfg_.s.playerMode = player;
+  MarkDirty();
+  if (player) {
+    StopPlayback();  // one music source at a time
+    player_.SetOverlayEnabled(false);
+    media_.SetActive(true);
+    Log("mode: player");
+  } else {
+    if (mediaInfo_.Playing()) media_.Send(MediaRemote::Action::Pause);
+    mediaKeepUntil_ = NowSeconds() + 2.0;  // so that the pause still gets sent
+    mediaVol_.Restore();
+    player_.SetOverlayEnabled(true);
+    Log("mode: radio");
+  }
+}
+
+void App::SetMediaSource(const std::string& id) {
+  if (cfg_.s.mediaSource != id) {
+    mediaVol_.Restore();
+    cfg_.s.mediaSource = id;
+    MarkDirty();
+  }
+  media_.SetPreferred(id);
+}
+
+void App::MediaExecute(Cmd c) {
+  using A = MediaRemote::Action;
+  switch (c) {
+    case Cmd::PlayStop: media_.Send(A::PlayPause); break;
+    case Cmd::Play: media_.Send(A::Play); break;
+    case Cmd::Stop: media_.Send(A::Pause); break;
+    case Cmd::Next: media_.Send(A::Next); break;
+    case Cmd::Prev: media_.Send(A::Prev); break;
+    case Cmd::VolUp: ChangeVolume(+5); break;
+    case Cmd::VolDown: ChangeVolume(-5); break;
+    case Cmd::Mute:
+      if (mediaVol_.Found()) mediaVol_.SetMuted(!mediaVol_.Muted());
+      break;
+    default: break;
+  }
+}
+
+void App::UpdateMedia(double now) {
+  const bool pm = cfg_.s.playerMode;
+  media_.SetActive(pm || now < mediaKeepUntil_);
+  if (!pm) return;
+  mediaInfo_ = media_.Get();
+  mediaVol_.Update(mediaInfo_.has ? mediaInfo_.id : std::string());
+
+  std::vector<uint8_t> px;
+  int w = 0, h = 0;
+  if (media_.TakeCover(coverVer_, px, w, h)) {
+    coverSrv_ = nullptr;
+    if (!px.empty() && w > 0 && h > 0) {
+      D3D11_TEXTURE2D_DESC d{};
+      d.Width = (UINT)w;
+      d.Height = (UINT)h;
+      d.MipLevels = 1;
+      d.ArraySize = 1;
+      d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+      d.SampleDesc.Count = 1;
+      d.Usage = D3D11_USAGE_IMMUTABLE;
+      d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+      const D3D11_SUBRESOURCE_DATA data{px.data(), (UINT)w * 4, 0};
+      winrt::com_ptr<ID3D11Texture2D> tex;
+      if (SUCCEEDED(device_->CreateTexture2D(&d, &data, tex.put())))
+        device_->CreateShaderResourceView(tex.get(), nullptr, coverSrv_.put());
+      coverW_ = w;
+      coverH_ = h;
+    }
+  }
+}
+
+int App::CurVolume() const { return cfg_.s.playerMode ? mediaVol_.Volume() : cfg_.s.volume; }
+bool App::CurMuted() const { return cfg_.s.playerMode ? mediaVol_.Muted() : cfg_.s.muted; }
+
+void App::SetVolumeTo(int v) {
+  if (cfg_.s.playerMode) {
+    if (mediaVol_.Found()) mediaVol_.SetVolume(v);
+    return;
+  }
+  cfg_.s.volume = std::clamp(v, 0, 100);
+  cfg_.s.muted = false;
+  ApplyVolume();
+  MarkDirty();
+}
+
+bool App::Active() const { return cfg_.s.playerMode ? mediaInfo_.Playing() : wantPlay_; }
+
+double App::MediaPos() const {
+  double pos = mediaInfo_.position;
+  if (mediaInfo_.Playing()) pos += NowSeconds() - mediaInfo_.sampledAt;
+  return std::clamp(pos, 0.0, std::max(mediaInfo_.duration, 0.0));
 }

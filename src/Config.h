@@ -31,6 +31,8 @@ struct Settings {
   bool alwaysOnTop = false;
   std::string lastUrl;
   int window[4] = {-1, -1, 0, 0};  // x, y, width, height (0 = default)
+  bool playerMode = false;   // false: internet radio, true: remote for another music program
+  std::string mediaSource;   // player: AppUserModelId of the program to control, "" = automatic
   bool vrWindow = true;               // second, simplified window for VR
   float vrScale = 1.0f;               // text size in the VR window
   int vrRect[4] = {-1, -1, 0, 0};

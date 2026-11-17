@@ -71,6 +71,7 @@ add_executable(EDWebradio WIN32
   src/Hotkeys.cpp
   src/Duck.cpp
   src/Joystick.cpp
+  src/Media.cpp
   src/Log.cpp
   resources/app.rc
 )
@@ -79,7 +80,7 @@ target_compile_definitions(EDWebradio PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LE
   EDWR_VERSION="${PROJECT_VERSION}")
 target_compile_options(EDWebradio PRIVATE /W4 /utf-8 /permissive- /bigobj /EHsc)
 target_link_libraries(EDWebradio PRIVATE imgui
-  d3d11 dxgi winhttp windowsapp ole32 shell32 dwmapi winmm advapi32)
+  d3d11 dxgi winhttp windowsapp ole32 shell32 dwmapi winmm advapi32 windowscodecs shcore)
 target_link_options(EDWebradio PRIVATE /MANIFEST:NO)  # own manifest in app.rc
 set_target_properties(EDWebradio PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
 

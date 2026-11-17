@@ -77,6 +77,8 @@ bool Config::Load(const std::wstring& path) {
       s.lastUrl = o.value("lastUrl", s.lastUrl);
       if (o.contains("window") && o["window"].is_array() && o["window"].size() == 4)
         for (int i = 0; i < 4; ++i) s.window[i] = o["window"][i].get<int>();
+      s.playerMode = o.value("mode", std::string("radio")) == "player";
+      s.mediaSource = o.value("mediaSource", s.mediaSource);
       s.vrWindow = o.value("vrWindow", s.vrWindow);
       s.vrScale = std::clamp(o.value("vrScale", s.vrScale), 0.6f, 1.6f);
       if (o.contains("vrWindowRect") && o["vrWindowRect"].is_array() && o["vrWindowRect"].size() == 4)
@@ -147,6 +149,8 @@ bool Config::Save(const std::wstring& path) const {
   o["alwaysOnTop"] = s.alwaysOnTop;
   o["lastUrl"] = s.lastUrl;
   o["window"] = {s.window[0], s.window[1], s.window[2], s.window[3]};
+  o["mode"] = s.playerMode ? "player" : "radio";
+  o["mediaSource"] = s.mediaSource;
   o["vrWindow"] = s.vrWindow;
   o["vrScale"] = s.vrScale;
   o["vrWindowRect"] = {s.vrRect[0], s.vrRect[1], s.vrRect[2], s.vrRect[3]};

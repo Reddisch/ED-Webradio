@@ -35,6 +35,8 @@ class Player {
 
   // Windows media overlay (also reacts to the keyboard's media keys)
   void SetMediaInfo(const std::string& title, const std::string& artist, bool playing);
+  // off in the player mode: the media keys / overlay then go straight to the controlled program
+  void SetOverlayEnabled(bool on);
 
  private:
   HWND hwnd_ = nullptr;
