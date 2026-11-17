@@ -1,0 +1,184 @@
+# ED Webradio
+
+**Deutsch** | [English](README.md)
+
+Internetradio im Cockpit-Look von **Elite Dangerous** – gebaut als Begleiter für
+[ED Overlay Board](https://github.com/Reddisch/ED-Overlay-Board): Das Fenster wird ins VR gespiegelt
+und lässt sich dort mit Controller oder Handtracking bedienen.
+
+> **Hinweis:** Dieses Programm wurde mit Hilfe von KI (Claude von Anthropic) erstellt.
+
+## Funktionen
+
+- **Sender abspielen:** MP3, AAC und HLS-Streams sowie `.pls`/`.m3u`-Playlists. Wiedergabe über die
+  Windows-Medienwiedergabe, keine zusätzlichen Codecs nötig
+- **Titelanzeige** (ICY-Metadaten: „Interpret – Titel“), lange Titel laufen als Lauftext
+- **Sendersuche** in der freien Datenbank [radio-browser.info](https://www.radio-browser.info) (über 50.000 Sender),
+  nach Name oder Genre, mit einem Klick reinhören und mit **+** merken
+- **Senderliste:** sortieren, umbenennen, entfernen, eigene Stream-URLs hinzufügen.
+  Vorbelegt mit u. a. *Hutton Orbital Radio* (ED-Community-Radio) und den Space-/Ambient-Sendern von SomaFM
+- **Automatisches Neuverbinden**, wenn ein Stream abbricht
+- **Signalanzeige**, segmentierte Lautstärke-Leiste, Stummschalten
+- **HUD-Farbe** frei wählbar (wie die HUD-Farbe im Spiel), **Anzeigegröße** 60–250 %
+- **Globale Tastenkürzel** (funktionieren, während Elite den Fokus hat), **Medientasten** der Tastatur und das
+  Windows-Medien-Overlay
+- **Joystick im VR**: VR-Fenster ansehen, mit dem Coolie-Hat die Markierung bewegen, mit dem Trigger drücken
+  (jede Taste / Achse belegbar); schaut man weg, gehört der Joystick wieder dem Spiel
+- **Fernsteuerung per Kommandozeile** – z. B. für VoiceAttack, EDCoPilot, Stream Deck oder HOTAS-Software
+- Deutsch / Englisch, galaktisches Datum (3312) und UTC-Zeit wie im Spiel
+- Eine einzige `.exe`, keine Installation nötig
+
+## Mit ED Overlay Board verwenden
+
+Das Programm hat **zwei Fenster**:
+
+- **Desktop-Fenster** – alles: Suche, Senderliste bearbeiten, Optionen.
+- **VR-Fenster** („ED Webradio VR“) – nur das Nötigste, groß und gut lesbar: Status, Sender und Titel
+  (zweizeilig statt Lauftext), Zurück / Abspielen-Stopp / Weiter, Lautstärke mit großen − / + Knöpfen, Stumm und die
+  Senderliste zum Antippen. Es hat keine Taskleisten-Schaltfläche und kann hinter dem Spiel liegen.
+
+So kommt das VR-Fenster ins Cockpit:
+
+1. `EDWebradio.exe` starten (das VR-Fenster öffnet sich daneben; ein-/ausschalten unter *Optionen → VR-Fenster*).
+2. In ED Overlay Board ein Fenster vom Typ **window** anlegen: Programm **EDWebradio.exe** und
+   Titel enthält **Webradio VR** (sonst könnte das Board das Desktop-Fenster erwischen).
+   Direkt in der `config.json` des Overlay Boards:
+
+   ```json
+   { "name": "Radio", "type": "window", "processName": "EDWebradio.exe", "titleContains": "Webradio VR",
+     "position": [0.45, -0.25, -0.55], "rotation": [-25, -30, 0], "width": 0.28 }
+   ```
+3. Optional im Overlay Board eine Taste für `toggleWindow` mit `"window": "Radio"` belegen.
+
+Die Schrift im VR-Fenster richtet sich nach seiner Breite: Ein größeres Fenster ist im VR **schärfer**, die Aufteilung
+bleibt gleich. Die Textgröße lässt sich zusätzlich unter *Optionen → VR-Fenster* einstellen; dort holt **ZEIGEN** das
+Fenster auf dem Desktop nach vorne (zum Verschieben an der Kopfzeile oder zum Ändern der Größe am Rand).
+
+Im VR: Trigger bzw. Pinch klickt, Wischen oder Stick scrollt die Senderliste, auf der Lautstärke-Leiste tippen oder
+scrollen ändert die Lautstärke.
+
+**Wichtig:** Die Fenster dürfen hinter dem Spiel liegen, aber nicht minimiert sein. Der Knopf **_** im
+Desktop-Fenster (und ein Klick auf das Taskleistensymbol) schiebt es deshalb nur in den Hintergrund.
+
+## Radio leiser, wenn gesprochen wird
+
+Unter *Optionen → Absenken bei Sprache* (Stufe einstellbar, Standard **30 %** der eingestellten Lautstärke):
+
+- **Wenn Programme Ton ausgeben** (Standard an, Liste: `EDCoPilot`): Sobald EDCoPilot spricht, wird das Radio in
+  ca. 0,3 s abgesenkt und nach etwa einer Sekunde Stille langsam wieder hochgeregelt. Gemessen wird der Pegel des
+  Programms selbst (wie im Windows-Lautstärkemixer), Triebwerks- und Kampfgeräusche des Spiels spielen also keine
+  Rolle. Weitere Programme mit Komma ergänzen, z. B. `EDCoPilot, VoiceAttack, EDDI` – gesucht wird nach einem Teil
+  des Programmnamens.
+- **Bei Ansagen des Spiels** (Standard aus): Elite gibt Bordcomputer-Stimme, Triebwerke und Kampf als einen
+  gemeinsamen Ton aus, die Stimme lässt sich daraus nicht herausmessen. Stattdessen liest die App das Spiel-Journal
+  mit und senkt bei typischen Ansage-Ereignissen (Andockerlaubnis, Sprung, Abfangen, Angriff, Schilde, Hitze …) für
+  eine einstellbare Zeit (Standard 4 s) ab. Das ist eine Näherung: nicht jede Ansage hat ein Ereignis. Die Liste
+  steht in der `config.json` unter `duckJournalEvents`.
+
+Tipp: Lässt man die Ansagen von EDCoPilot sprechen statt vom Spiel, greift die genaue erste Variante.
+
+## Joystick im VR
+
+Solange man das VR-Fenster im VR ansieht, steuert der Joystick das Radio. Standard: der **Coolie-Hat** (POV-Hat) des
+ersten Joysticks, der einen hat, bewegt die Markierung, sein **Trigger** (Taste 1) drückt den markierten Knopf:
+
+| Eingabe (Standard) | Wirkung |
+|---|---|
+| Hat ↑ / ↓ | Markierung: Wiedergabe → Lautstärke → Senderliste (am Ende geht es oben weiter) |
+| Hat ← / → | Markierung in der Zeile: zurück / Abspielen-Stopp / weiter, Lautstärke − / + / Stumm |
+| Trigger | markierten Knopf drücken; auf einem Sender: abspielen (läuft er schon: stoppen) |
+
+Festhalten des Hats wiederholt; auch der Trigger auf Lautstärke − / + wiederholt. Änderbar unter *Optionen →
+JOYSTICK IM VR-FENSTER*: **BELEGEN** nimmt eine Taste, eine Hat-Richtung oder eine Achsen-Richtung. Unter *DIREKT*
+können Abspielen/Stopp, Sender vor/zurück, Lautstärke und Stumm zusätzlich eigene Eingaben bekommen, die ohne
+Markierung wirken.
+
+**Fokus:** Windows gibt Joystick-Eingaben an alle Programme, Elite ignoriert sie aber, solange es nicht den Fokus
+hat. Mit *Elite solange den Fokus nehmen* (Standard: an) holt sich das VR-Fenster den Fokus, nachdem man es eine
+halbe Sekunde angesehen hat – im Kopf steht dann `◆ JOYSTICK` und ein Rahmen erscheint ums Fenster – und gibt ihn
+0,3 s nach dem Wegschauen zurück. Ein kurzer Blick nimmt Elite also nicht die Steuerung weg. Solange das VR-Fenster
+den Fokus hat, ignoriert Elite **alle** Eingaben, auch den Schub. Ohne die Option sieht Elite die Eingaben ebenfalls;
+dann besser im Spiel unbelegte Tasten nehmen.
+
+Braucht ED Overlay Board 0.5.0 oder neuer (es meldet, welches Fenster man ansieht). Das Overlay-Fenster wird über
+seinen Namen im ED Overlay Board gefunden – leer = jeder Name, der „radio“ enthält, z. B. „Webradio“.
+
+## Tastenkürzel
+
+Systemweit, im Reiter *Optionen* änderbar (**BELEGEN** anklicken, dann die Tasten drücken):
+
+| Aktion | Standard |
+|---|---|
+| Abspielen / Stopp | Strg+Alt+P |
+| Nächster / vorheriger Sender | Strg+Alt+Bild↓ / Strg+Alt+Bild↑ |
+| Lauter / leiser | Strg+Alt+Num + / Strg+Alt+Num − |
+| Stumm | Strg+Alt+Num * |
+
+Zusätzlich funktionieren die Medientasten der Tastatur (Play/Pause, Weiter, Zurück).
+
+## Kommandozeile
+
+Läuft das Radio schon, gibt ein zweiter Aufruf den Befehl nur weiter und beendet sich sofort:
+
+```
+EDWebradio.exe --play-stop     Abspielen / Stopp umschalten
+EDWebradio.exe --play          abspielen (beim ersten Start: letzten Sender abspielen)
+EDWebradio.exe --stop
+EDWebradio.exe --next          nächster Sender
+EDWebradio.exe --prev          vorheriger Sender
+EDWebradio.exe --volume-up     +5 %
+EDWebradio.exe --volume-down   −5 %
+EDWebradio.exe --mute          stumm ein/aus
+```
+
+So lassen sich die Funktionen z. B. in VoiceAttack („Execute an external application“), auf einem Stream Deck oder
+über die Joystick-Software auf HOTAS-Tasten legen.
+
+## Dateien
+
+`config.json` (Senderliste und Einstellungen) und `EDWebradio.log` liegen neben der exe. Ist der Ordner
+schreibgeschützt, wird `%LOCALAPPDATA%\EDWebradio` verwendet (siehe *Optionen → Datenordner*).
+
+Die Senderliste lässt sich auch von Hand bearbeiten:
+
+```json
+"stations": [
+  { "name": "Hutton Orbital Radio", "url": "https://quincy.torontocast.com/hutton", "genre": "Elite Dangerous Community" }
+]
+```
+
+## Voraussetzungen
+
+Windows 10 (1903+) oder 11. Bei Windows-„N“-Editionen muss das Media Feature Pack installiert sein.
+
+## Selbst bauen
+
+Visual Studio 2022 mit „Desktopentwicklung mit C++“, CMake ≥ 3.20:
+
+```
+cmake -S . -B build -A x64
+cmake --build build --config Release
+```
+
+Dear ImGui und nlohmann/json werden beim Konfigurieren automatisch geladen. Ergebnis: `build\bin\Release\EDWebradio.exe`.
+
+```
+src/
+  main.cpp          Start, nur eine Instanz, Befehle an die laufende Instanz
+  App.*             Fenster, D3D11, Nachrichten (VR-Klicks als Fensternachrichten), Wiedergabelogik
+  Ui.cpp            Oberfläche (Dear ImGui, eigene Zeichenfunktionen im Cockpit-Stil)
+  Player.*          Windows.Media.Playback, Medien-Overlay, Pegelmessung
+  Icy.*             Titel aus dem Stream (ICY-Metadaten)
+  Duck.*            Absenken: Tonpegel anderer Programme, Spiel-Journal
+  RadioBrowser.*    Sendersuche (radio-browser.info)
+  Http.*            WinHTTP, Playlists auflösen
+  Joystick.*        Joystick (WinMM), Blickrichtung aus ED Overlay Board, Fokuswechsel
+  Config.*, Hotkeys.*, Lang.h, Log.*
+```
+
+## Rechtliches
+
+Lizenz: MIT (siehe [LICENSE](LICENSE)). Verwendet [Dear ImGui](https://github.com/ocornut/imgui) (MIT) und
+[nlohmann/json](https://github.com/nlohmann/json) (MIT). Senderdaten von [radio-browser.info](https://www.radio-browser.info).
+Elite Dangerous ist eine Marke von Frontier Developments plc. Dieses Projekt ist ein inoffizielles Fan-Werkzeug und
+steht in keiner Verbindung zu Frontier Developments. Die Rechte an den Programmen der Radiosender liegen bei den Sendern.
