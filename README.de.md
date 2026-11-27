@@ -8,6 +8,16 @@ und lässt sich dort mit Controller oder Handtracking bedienen.
 
 > **Hinweis:** Dieses Programm wurde mit Hilfe von KI (Claude von Anthropic) erstellt.
 
+<p align="center">
+  <img src="docs/screenshots/radio-de.png" alt="Desktop-Fenster mit Hutton Orbital Radio" width="420">
+  &nbsp;
+  <img src="docs/screenshots/vr-window-de.png" alt="Vereinfachtes VR-Fenster" width="370">
+</p>
+<p align="center"><sub>Desktop-Fenster (links) und das vereinfachte VR-Fenster fürs Cockpit (rechts)</sub></p>
+
+**[⬇ Neueste Version herunterladen](https://github.com/Reddisch/ED-Webradio/releases/latest)** – entpacken,
+`EDWebradio.exe` starten, fertig.
+
 ## Funktionen
 
 - **Sender abspielen:** MP3, AAC und HLS-Streams sowie `.pls`/`.m3u`-Playlists. Wiedergabe über die
@@ -30,6 +40,14 @@ und lässt sich dort mit Controller oder Handtracking bedienen.
 - **Fernsteuerung per Kommandozeile** – z. B. für VoiceAttack, EDCoPilot, Stream Deck oder HOTAS-Software
 - Deutsch / Englisch, galaktisches Datum (3312) und UTC-Zeit wie im Spiel
 - Eine einzige `.exe`, keine Installation nötig
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/search-de.png" alt="Sendersuche nach Genre" width="270"><br><sub>Sendersuche nach Name oder Genre</sub></td>
+    <td align="center"><img src="docs/screenshots/options-de.png" alt="Optionen: Sprache und HUD-Farbe" width="270"><br><sub>Optionen: Sprache, HUD-Farbe …</sub></td>
+    <td align="center"><img src="docs/screenshots/hud-cyan-de.png" alt="Dasselbe Fenster in Cyan" width="270"><br><sub>… in jeder beliebigen HUD-Farbe</sub></td>
+  </tr>
+</table>
 
 ## Mit ED Overlay Board verwenden
 

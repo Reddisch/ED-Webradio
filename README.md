@@ -8,6 +8,16 @@ there with controllers or hand tracking.
 
 > **Note:** This program was created with the help of AI (Claude by Anthropic).
 
+<p align="center">
+  <img src="docs/screenshots/radio.png" alt="Desktop window playing Hutton Orbital Radio" width="420">
+  &nbsp;
+  <img src="docs/screenshots/vr-window.png" alt="Simplified VR window" width="370">
+</p>
+<p align="center"><sub>Desktop window (left) and the simplified VR window for the cockpit (right)</sub></p>
+
+**[⬇ Download the latest release](https://github.com/Reddisch/ED-Webradio/releases/latest)** – unzip, start
+`EDWebradio.exe`, done.
+
 ## Features
 
 - **Plays** MP3, AAC and HLS streams as well as `.pls`/`.m3u` playlists, using Windows' built-in media playback
@@ -28,6 +38,14 @@ there with controllers or hand tracking.
 - **Remote control from the command line**, e.g. for VoiceAttack, EDCoPilot, Stream Deck or HOTAS software
 - German / English, galactic date (3312) and UTC time like in the game
 - A single `.exe`, no installation needed
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/search.png" alt="Station search by genre" width="270"><br><sub>Station search by name or genre</sub></td>
+    <td align="center"><img src="docs/screenshots/options.png" alt="Options: language and HUD colour" width="270"><br><sub>Options: language, HUD colour …</sub></td>
+    <td align="center"><img src="docs/screenshots/hud-cyan.png" alt="Same window in a cyan HUD colour" width="270"><br><sub>… in any HUD colour you like</sub></td>
+  </tr>
+</table>
 
 ## Using it with ED Overlay Board
 
