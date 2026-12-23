@@ -32,6 +32,7 @@ und lässt sich dort mit Controller oder Handtracking bedienen.
 - **HUD-Farbe** frei wählbar (wie die HUD-Farbe im Spiel), **Anzeigegröße** 60–250 %
 - **Globale Tastenkürzel** (funktionieren, während Elite den Fokus hat), **Medientasten** der Tastatur und das
   Windows-Medien-Overlay
+- **Raumklang** (Kopfhörer, neu in 1.1.0 Beta): Das Radio klingt von einer Stelle im Cockpit statt mitten im Kopf
 - **Player-Modus**: Fernbedienung für YouTube Music (Browser oder App), Spotify und jedes andere Programm, das
   Windows als Medienwiedergabe kennt – Titel, Interpret, Cover, Fortschritt, Play/Pause, vor/zurück,
   Lautstärke des Programms und Absenken
@@ -97,6 +98,18 @@ Unter *Optionen → Absenken bei Sprache* (Stufe einstellbar, Standard **30 %** 
   steht in der `config.json` unter `duckJournalEvents`.
 
 Tipp: Lässt man die Ansagen von EDCoPilot sprechen statt vom Spiel, greift die genaue erste Variante.
+
+## Raumklang (Kopfhörer)
+
+Unter *Optionen → Raumklang* (Standard aus): Das Radio wird auf Mono gemischt und per HRTF (kopfbezogene
+Übertragungsfunktion) an eine feste Stelle um dich herum gesetzt. So passt es zum räumlichen Ton des Spiels.
+
+- **Richtung** (in 15°-Schritten rundherum), **Höhe** und **Abstand** (1–6 m; weiter weg = leiser)
+- **Kabineneffekt**: kurzer Hall und der Klang eines kleinen Lautsprechers
+
+Die Stelle ist relativ zum Kopf fest: Sie bewegt sich mit, wenn man ihn dreht. Gilt nur für das Radio, nicht für den
+Player-Modus. Nur für Kopfhörer; Windows Sonic oder Dolby Atmos für Kopfhörer dabei ausschalten, sonst wird der Ton
+eventuell doppelt verräumlicht.
 
 ## Player-Modus (YouTube Music, Spotify …)
 
@@ -205,6 +218,7 @@ src/
   App.*             Fenster, D3D11, Nachrichten (VR-Klicks als Fensternachrichten), Wiedergabelogik
   Ui.cpp            Oberfläche (Dear ImGui, eigene Zeichenfunktionen im Cockpit-Stil)
   Player.*          Windows.Media.Playback, Medien-Overlay, Pegelmessung
+  SpatialPlayer.*   Raumklang: Windows.Media.Audio (AudioGraph) mit HRTF und Kabineneffekt
   Icy.*             Titel aus dem Stream (ICY-Metadaten)
   Duck.*            Absenken: Tonpegel anderer Programme, Spiel-Journal
   RadioBrowser.*    Sendersuche (radio-browser.info)

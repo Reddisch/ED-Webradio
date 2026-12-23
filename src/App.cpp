@@ -80,6 +80,7 @@ int App::Run(HINSTANCE instance, int show) {
     MessageBoxW(hwnd_, L"Windows media playback is not available (Media Feature Pack missing?).", L"ED Webradio",
                 MB_ICONWARNING);
   ApplyVolume();
+  player_.SetSpatial(cfg_.s.spatial, cfg_.s.spatialPos);
   hotkeys_.Apply(hwnd_, cfg_.s.hotkeys);
   media_.Start();
   media_.SetPreferred(cfg_.s.mediaSource);
@@ -774,6 +775,7 @@ void App::OnPlayerEvent(WPARAM kind) {
     switch (player_.LastFailure()) {
       case Player::Failure::Network: errorText_ = T(S::ErrNetwork); break;
       case Player::Failure::Format: errorText_ = T(S::ErrFormat); break;
+      case Player::Failure::Spatial: errorText_ = T(S::ErrSpatial); break;
       case Player::Failure::Other: errorText_ = T(S::ErrOther); break;
       default: break;
     }
@@ -810,7 +812,9 @@ void App::Tick() {
   UpdateMedia(now);
   UpdateDucking(now);
   UpdateJoystick(now);
-  meter_.Update(playing);
+  float levels[2]{};
+  const bool spatial = player_.SpatialLevels(levels[0], levels[1]);
+  meter_.Update(playing, spatial ? levels : nullptr);
   UpdateBars();
   if (hasCurrent_) {
     const auto info = icy_.Get();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Joystick.h"
+#include "SpatialPlayer.h"
 
 #include <map>
 #include <string>
@@ -33,6 +34,8 @@ struct Settings {
   int window[4] = {-1, -1, 0, 0};  // x, y, width, height (0 = default)
   bool playerMode = false;   // false: internet radio, true: remote for another music program
   std::string mediaSource;   // player: AppUserModelId of the program to control, "" = automatic
+  bool spatial = false;      // radio as a positional sound source (headphones)
+  SpatialParams spatialPos;
   bool vrWindow = true;               // second, simplified window for VR
   float vrScale = 1.0f;               // text size in the VR window
   int vrRect[4] = {-1, -1, 0, 0};

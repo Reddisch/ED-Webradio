@@ -116,6 +116,10 @@ class App {
   void DrawCover(ImDrawList* dl, const ImVec2& a, const ImVec2& b);
   void DrawProgress(ImDrawList* dl, const ImVec2& p, float w);  // p.y = centre line
   void DrawDuckingOptions(float w, float gap, float bh);
+  void DrawSpatialOptions(float w, float bh);
+  // "label   - value +" row, returns -1 / 0 / +1
+  int Stepper(const char* id, const char* label, const std::string& value, bool canDown, bool canUp, float w,
+              float bh);
   void OnPlayerEvent(WPARAM kind);
   void Tick();
   Disp Display() const;

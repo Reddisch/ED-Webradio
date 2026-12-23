@@ -31,6 +31,7 @@ there with controllers or hand tracking.
 - **Signal display**, segmented volume bar, mute
 - Free **HUD colour** (like the in-game HUD colour), **display size** 60–250 %
 - **Global hotkeys** (they work while Elite has the focus), the keyboard's **media keys** and the Windows media overlay
+- **Spatial sound** (headphones, new in 1.1.0 beta): the radio comes from a place in the cockpit instead of from inside your head
 - **Player mode**: remote for YouTube Music (browser or app), Spotify and any other program Windows knows as
   media playback – title, artist, cover, progress, play/pause, next/previous, the program's volume and ducking
 - **Joystick in VR**: look at the VR window, move the highlight with the coolie hat and press with the trigger
@@ -92,6 +93,18 @@ Under *Options → Lower for speech* (level adjustable, default **30 %** of the 
   This is an approximation: not every announcement has an event. The list is `duckJournalEvents` in `config.json`.
 
 Tip: if EDCoPilot speaks the announcements instead of the game, the exact first option covers them.
+
+## Spatial sound (headphones)
+
+Under *Options → Spatial sound* (default off): the radio is mixed down to mono and rendered at a fixed place around
+you with a head-related transfer function (HRTF), so it blends in with the game's own spatial audio.
+
+- **Direction** (in steps of 15°, all the way round), **height** and **distance** (1–6 m; further away = quieter)
+- **Cabin effect**: a short reverb and the sound of a small loudspeaker
+
+The place is fixed relative to your head: it moves along when you turn it. Works for the radio only, not in the player
+mode. For headphones only; switch off Windows Sonic or Dolby Atmos for headphones, otherwise the sound may be
+spatialized twice.
 
 ## Player mode (YouTube Music, Spotify …)
 

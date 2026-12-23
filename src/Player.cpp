@@ -24,6 +24,7 @@ bool Player::Init(HWND hwnd) {
     player_.CommandManager().IsEnabled(false);  // we drive the media overlay ourselves (per window)
     player_.AutoPlay(true);
     player_.MediaFailed([this](MediaPlayer const&, MediaPlayerFailedEventArgs const& a) {
+      if (spatialActive_) return;
       std::string msg = Narrow(std::wstring(a.ErrorMessage()));
       const HRESULT hr = a.ExtendedErrorCode();
       Failure f = Failure::Other;
@@ -45,11 +46,13 @@ bool Player::Init(HWND hwnd) {
       PostMessageW(hwnd_, WM_APP_PLAYER, 1, 0);
     });
     player_.MediaEnded([this](MediaPlayer const&, auto&&) {
+      if (spatialActive_) return;
       Log("media ended");
       state_ = State::Idle;
       PostMessageW(hwnd_, WM_APP_PLAYER, 2, 0);
     });
     player_.PlaybackSession().PlaybackStateChanged([this](MediaPlaybackSession const& s, auto&&) {
+      if (spatialActive_) return;
       State st = State::Idle;
       switch (s.PlaybackState()) {
         case MediaPlaybackState::Opening: st = State::Opening; break;
@@ -89,6 +92,7 @@ bool Player::Init(HWND hwnd) {
 }
 
 void Player::Shutdown() {
+  spatial_.Shutdown();
   try {
     if (player_) {
       player_.Pause();
@@ -110,6 +114,11 @@ void Player::Play(const std::string& url) {
     std::lock_guard lock(mutex_);
     error_.clear();
   }
+  spatialActive_ = spatialWanted_;
+  if (spatialWanted_) {
+    PlaySpatial(url);
+    return;
+  }
   try {
     state_ = State::Opening;
     auto source = Core::MediaSource::CreateFromUri(Windows::Foundation::Uri(Widen(url)));
@@ -125,7 +134,45 @@ void Player::Play(const std::string& url) {
   }
 }
 
+void Player::PlaySpatial(const std::string& url) {
+  state_ = State::Opening;
+  spatial_.Play(url, [this](SpatialPlayer::Event e, const std::string& detail) {
+    using E = SpatialPlayer::Event;
+    if (e == E::Playing || e == E::Buffering) {
+      state_ = e == E::Playing ? State::Playing : State::Buffering;
+      PostMessageW(hwnd_, WM_APP_PLAYER, 0, 0);
+      return;
+    }
+    Log("spatial: %s", detail.c_str());
+    {
+      std::lock_guard lock(mutex_);
+      error_ = detail;
+    }
+    switch (e) {
+      case E::NetworkError: failure_ = Failure::Network; break;
+      case E::FormatError: failure_ = Failure::Format; break;
+      case E::DeviceError: failure_ = Failure::Spatial; break;
+      case E::OtherError: failure_ = Failure::Other; break;
+      default: break;
+    }
+    state_ = State::Idle;
+    PostMessageW(hwnd_, WM_APP_PLAYER, e == E::Ended ? 2 : 1, 0);
+  });
+}
+
+void Player::SetSpatial(bool on, const SpatialParams& p) {
+  spatialWanted_ = on;
+  spatial_.SetParams(p);
+}
+
+bool Player::SpatialLevels(float& left, float& right) const {
+  if (!spatialActive_) return false;
+  spatial_.Levels(left, right);
+  return true;
+}
+
 void Player::Stop() {
+  spatial_.Stop();
   if (!player_) return;
   try {
     player_.Pause();
@@ -141,6 +188,7 @@ void Player::SetVolume(float percent, bool muted) {
   const double v = std::pow(std::clamp(percent, 0.0f, 100.0f) / 100.0, 1.6);
   player_.Volume(v);
   player_.IsMuted(muted);
+  spatial_.SetGain(muted ? 0.0 : v);
 }
 
 std::string Player::LastError() const {
@@ -217,14 +265,17 @@ void AudioMeter::Scan() {
   }
 }
 
-void AudioMeter::Update(bool playing) {
+void AudioMeter::Update(bool playing, const float* levels) {
   const double now = NowSeconds();
-  if (playing && now >= nextScan_) {
+  if (playing && !levels && now >= nextScan_) {
     Scan();
     nextScan_ = now + (meters_.empty() ? 1.0 : 5.0);  // the session appears shortly after playback starts
   }
   float l = 0, r = 0;
-  if (playing) {
+  if (playing && levels) {
+    l = levels[0];
+    r = levels[1];
+  } else if (playing) {
     for (auto* m : meters_) {
       UINT ch = 0;
       float peaks[8]{};

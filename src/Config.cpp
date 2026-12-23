@@ -79,6 +79,14 @@ bool Config::Load(const std::wstring& path) {
         for (int i = 0; i < 4; ++i) s.window[i] = o["window"][i].get<int>();
       s.playerMode = o.value("mode", std::string("radio")) == "player";
       s.mediaSource = o.value("mediaSource", s.mediaSource);
+      if (o.contains("spatial") && o["spatial"].is_object()) {
+        const auto& sp = o["spatial"];
+        s.spatial = sp.value("enabled", s.spatial);
+        s.spatialPos.azimuth = std::clamp(sp.value("direction", s.spatialPos.azimuth), -180.0f, 180.0f);
+        s.spatialPos.elevation = std::clamp(sp.value("height", s.spatialPos.elevation), -90.0f, 90.0f);
+        s.spatialPos.distance = std::clamp(sp.value("distance", s.spatialPos.distance), 1.0f, 6.0f);
+        s.spatialPos.cabin = sp.value("cabin", s.spatialPos.cabin);
+      }
       s.vrWindow = o.value("vrWindow", s.vrWindow);
       s.vrScale = std::clamp(o.value("vrScale", s.vrScale), 0.6f, 1.6f);
       if (o.contains("vrWindowRect") && o["vrWindowRect"].is_array() && o["vrWindowRect"].size() == 4)
@@ -151,6 +159,11 @@ bool Config::Save(const std::wstring& path) const {
   o["window"] = {s.window[0], s.window[1], s.window[2], s.window[3]};
   o["mode"] = s.playerMode ? "player" : "radio";
   o["mediaSource"] = s.mediaSource;
+  o["spatial"] = {{"enabled", s.spatial},
+                  {"direction", s.spatialPos.azimuth},
+                  {"height", s.spatialPos.elevation},
+                  {"distance", s.spatialPos.distance},
+                  {"cabin", s.spatialPos.cabin}};
   o["vrWindow"] = s.vrWindow;
   o["vrScale"] = s.vrScale;
   o["vrWindowRect"] = {s.vrRect[0], s.vrRect[1], s.vrRect[2], s.vrRect[3]};

@@ -15,6 +15,20 @@
   X(ErrNetwork, "Keine Verbindung zum Sender", "Cannot reach the station")                               \
   X(ErrFormat, "Stream-Format wird nicht unterstützt", "Stream format not supported")                    \
   X(ErrOther, "Wiedergabe fehlgeschlagen", "Playback failed")                                            \
+  X(ErrSpatial, "Raumklang auf diesem Audiogerät nicht möglich", "Spatial sound failed on this audio device") \
+  X(Spatial, "RAUMKLANG (KOPFHÖRER)", "SPATIAL SOUND (HEADPHONES)") \
+  X(SpatialOn, "Radio klingt von einer Stelle im Cockpit", "Radio sounds from a place in the cockpit") \
+  X(SpDirection, "Richtung", "Direction") \
+  X(SpHeight, "Höhe", "Height") \
+  X(SpDistance, "Abstand", "Distance") \
+  X(SpCabin, "Kabineneffekt (kurzer Hall, Lautsprecherklang)", "Cabin effect (short reverb, speaker sound)") \
+  X(SpFront, "vorne", "ahead") \
+  X(SpBack, "hinten", "behind") \
+  X(SpLeft, "links", "left") \
+  X(SpRight, "rechts", "right") \
+  X(SpHint, "Nur Radio, nicht Player. Die Stelle bewegt sich mit dem Kopf mit. Windows Sonic / Dolby Atmos für " \
+    "Kopfhörer dabei am besten ausschalten.", "Radio only, not the player. The place moves along with your head. " \
+    "Best switch off Windows Sonic / Dolby Atmos for headphones.") \
   X(NoTitle, "Keine Titelinformation", "No track information")                                           \
   X(Save, "MERKEN", "SAVE")                                                                              \
   X(Saved, "GESPEICHERT", "SAVED")                                                                       \

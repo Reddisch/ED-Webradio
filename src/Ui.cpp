@@ -1138,6 +1138,7 @@ void App::DrawOptions() {
     ImGui::PopFont();
   }
 
+  DrawSpatialOptions(w, bh);
   DrawDuckingOptions(w, gap, bh);
   DrawJoystickOptions(w, gap, bh);
 
@@ -1731,33 +1732,71 @@ void App::DrawSources(bool vr) {
 
 // ---------------------------------------------------------------------------
 
+int App::Stepper(const char* id, const char* label, const std::string& value, bool canDown, bool canUp, float w,
+                 float bh) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  int r = 0;
+  const float bw = bh * 1.4f, vw = fs_ * 5.8f;
+  const ImVec2 a = ImGui::GetCursorScreenPos();
+  Text(dl, fontBase_, {a.x + fs_ * 0.35f, a.y + (bh - fs_) * 0.5f}, th.accent,
+       Ellipsize(fontBase_, label, w - bw * 2 - vw - fs_));
+  ImGui::SetCursorScreenPos({a.x + w - bw * 2 - vw, a.y});
+  ImGui::PushID(id);
+  if (HudButton("##down", "-", {bw, bh}, canDown ? 0 : BtnDisabled)) r = -1;
+  ImGui::SameLine(0, 0);
+  const ImVec2 c = ImGui::GetCursorScreenPos();
+  Text(dl, fontBase_, {c.x + (vw - TextW(fontBase_, value)) * 0.5f, c.y + (bh - fs_) * 0.5f}, th.bright, value);
+  ImGui::Dummy({vw, bh});
+  ImGui::SameLine(0, 0);
+  if (HudButton("##up", "+", {bw, bh}, canUp ? 0 : BtnDisabled)) r = +1;
+  ImGui::PopID();
+  return r;
+}
+
+void App::DrawSpatialOptions(float w, float bh) {
+  SectionHeader(fontSmall_, T(S::Spatial));
+  if (Toggle("##spatial", T(S::SpatialOn), &cfg_.s.spatial)) {
+    player_.SetSpatial(cfg_.s.spatial, cfg_.s.spatialPos);
+    if (wantPlay_) StartStream();  // the other output needs a fresh connection
+    MarkDirty();
+  }
+  if (cfg_.s.spatial) {
+    SpatialParams p = cfg_.s.spatialPos;
+    char v[32];
+    const int az = (int)std::lround(p.azimuth), el = (int)std::lround(p.elevation);
+    if (az == 0 || std::abs(az) == 180)
+      snprintf(v, sizeof(v), "%s", T(az == 0 ? S::SpFront : S::SpBack));
+    else
+      snprintf(v, sizeof(v), "%d° %s", std::abs(az), T(az > 0 ? S::SpRight : S::SpLeft));
+    if (int d = Stepper("spdir", T(S::SpDirection), v, true, true, w, bh)) {  // goes round in a circle
+      p.azimuth += d * 15.0f;
+      if (p.azimuth > 180.0f) p.azimuth -= 360.0f;
+      if (p.azimuth <= -180.0f) p.azimuth += 360.0f;
+    }
+    snprintf(v, sizeof(v), "%+d°", el);
+    if (int d = Stepper("spel", T(S::SpHeight), el == 0 ? "0°" : v, el > -90, el < 90, w, bh))
+      p.elevation = std::clamp(p.elevation + d * 15.0f, -90.0f, 90.0f);
+    snprintf(v, sizeof(v), "%.1f m", p.distance);
+    if (int d = Stepper("spdist", T(S::SpDistance), v, p.distance > 1.0f, p.distance < 6.0f, w, bh))
+      p.distance = std::clamp(p.distance + d * 0.5f, 1.0f, 6.0f);
+    Toggle("##spcabin", T(S::SpCabin), &p.cabin);
+    if (!(p == cfg_.s.spatialPos)) {
+      cfg_.s.spatialPos = p;
+      player_.SetSpatial(true, p);
+      MarkDirty();
+    }
+  }
+  ImGui::PushFont(fontSmall_);
+  WrappedText(th.dim, T(S::SpHint));
+  ImGui::PopFont();
+}
+
 void App::DrawDuckingOptions(float w, float /*gap*/, float bh) {
   SectionHeader(fontSmall_, T(S::Duck));
-  ImDrawList* dl = ImGui::GetWindowDrawList();
-
-  // -/+ value row, returns the new value
-  auto stepper = [&](const char* id, const char* label, const std::string& value, bool canDown, bool canUp) -> int {
-    int r = 0;
-    const float bw = bh * 1.4f, vw = fs_ * 4.0f;
-    const ImVec2 a = ImGui::GetCursorScreenPos();
-    Text(dl, fontBase_, {a.x + fs_ * 0.35f, a.y + (bh - fs_) * 0.5f}, th.accent,
-         Ellipsize(fontBase_, label, w - bw * 2 - vw - fs_));
-    ImGui::SetCursorScreenPos({a.x + w - bw * 2 - vw, a.y});
-    ImGui::PushID(id);
-    if (HudButton("##down", "-", {bw, bh}, canDown ? 0 : BtnDisabled)) r = -1;
-    ImGui::SameLine(0, 0);
-    const ImVec2 c = ImGui::GetCursorScreenPos();
-    Text(dl, fontBase_, {c.x + (vw - TextW(fontBase_, value)) * 0.5f, c.y + (bh - fs_) * 0.5f}, th.bright, value);
-    ImGui::Dummy({vw, bh});
-    ImGui::SameLine(0, 0);
-    if (HudButton("##up", "+", {bw, bh}, canUp ? 0 : BtnDisabled)) r = +1;
-    ImGui::PopID();
-    return r;
-  };
 
   {
     const std::string v = std::to_string(cfg_.s.duckPercent) + " %";
-    if (int d = stepper("duckpct", T(S::DuckTo), v, cfg_.s.duckPercent > 0, cfg_.s.duckPercent < 90)) {
+    if (int d = Stepper("duckpct", T(S::DuckTo), v, cfg_.s.duckPercent > 0, cfg_.s.duckPercent < 90, w, bh)) {
       cfg_.s.duckPercent = std::clamp(cfg_.s.duckPercent + d * 5, 0, 90);
       MarkDirty();
     }
@@ -1793,8 +1832,8 @@ void App::DrawDuckingOptions(float w, float /*gap*/, float bh) {
   if (cfg_.s.duckJournal) {
     char v[16];
     snprintf(v, sizeof(v), "%.0f s", cfg_.s.duckJournalSeconds);
-    if (int d = stepper("ducksec", T(S::DuckSeconds), v, cfg_.s.duckJournalSeconds > 1.5f,
-                        cfg_.s.duckJournalSeconds < 14.5f)) {
+    if (int d = Stepper("ducksec", T(S::DuckSeconds), v, cfg_.s.duckJournalSeconds > 1.5f,
+                        cfg_.s.duckJournalSeconds < 14.5f, w, bh)) {
       cfg_.s.duckJournalSeconds = std::clamp(cfg_.s.duckJournalSeconds + d, 1.0f, 15.0f);
       MarkDirty();
     }

@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
-project(EDWebradio VERSION 1.0.0 LANGUAGES CXX RC)
+project(EDWebradio VERSION 1.1.0 LANGUAGES CXX RC)
+set(EDWR_SUFFIX "-beta")  # empty for a stable release
 
 if(NOT WIN32)
   message(FATAL_ERROR "ED Webradio is Windows-only (D3D11, Media Foundation, WinHTTP).")
@@ -64,6 +65,7 @@ add_executable(EDWebradio WIN32
   src/App.cpp
   src/Ui.cpp
   src/Player.cpp
+  src/SpatialPlayer.cpp
   src/Http.cpp
   src/Icy.cpp
   src/RadioBrowser.cpp
@@ -77,7 +79,7 @@ add_executable(EDWebradio WIN32
 )
 target_include_directories(EDWebradio PRIVATE src "${JSON_DIR}/include")
 target_compile_definitions(EDWebradio PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
-  EDWR_VERSION="${PROJECT_VERSION}")
+  EDWR_VERSION="${PROJECT_VERSION}${EDWR_SUFFIX}")
 target_compile_options(EDWebradio PRIVATE /W4 /utf-8 /permissive- /bigobj /EHsc)
 target_link_libraries(EDWebradio PRIVATE imgui
   d3d11 dxgi winhttp windowsapp ole32 shell32 dwmapi winmm advapi32 windowscodecs shcore)
