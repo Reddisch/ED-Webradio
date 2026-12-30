@@ -2,6 +2,7 @@
 
 #include "Log.h"
 #include "Util.h"
+#include "VrSpeaker.h"
 
 #include <atomic>
 #include <chrono>
@@ -83,6 +84,37 @@ winrt::Windows::Foundation::Numerics::float3 ToPosition(const SpatialParams& p) 
   return {p.distance * std::sin(az) * std::cos(el), p.distance * std::sin(el),
           -p.distance * std::cos(az) * std::cos(el)};
 }
+
+// Where the sound comes from right now: the loudspeaker in VR, or the fixed place around the head.
+class Place {
+ public:
+  winrt::Windows::Foundation::Numerics::float3 Update(const SpatialParams& p, double now) {
+    if (!p.vrSpeaker) {
+      seen_ = -1;
+      return ToPosition(p);
+    }
+    vr::Offset o;
+    const vr::Speaker found = reader_.Read(p.vrWindow, o);
+    if (found == vr::Speaker::Found) {
+      if (seen_ < 0) Log("spatial: following the loudspeaker in VR");
+      seen_ = now;
+      last_ = {o.x, o.y, o.z};
+      // the direction is undefined inside the head
+      const float d = std::sqrt(o.x * o.x + o.y * o.y + o.z * o.z);
+      if (d < 0.1f) last_ = {0.0f, 0.0f, -0.1f};
+    } else if (seen_ >= 0 && found != vr::Speaker::NoHead && now - seen_ > kHold) {
+      Log("spatial: the loudspeaker in VR is gone, back to the fixed place");
+      seen_ = -1;
+    }
+    return seen_ >= 0 ? last_ : ToPosition(p);
+  }
+
+ private:
+  static constexpr double kHold = 10.0;  // the game stops rendering for seconds while it loads: don't jump
+  vr::SpeakerReader reader_;
+  winrt::Windows::Foundation::Numerics::float3 last_{};
+  double seen_ = -1;  // < 0: not following
+};
 
 std::string Hex(HRESULT hr) {
   char b[16];
@@ -212,7 +244,15 @@ void SpatialPlayer::Run(std::shared_ptr<Session> s) {
                                AudioNodeEmitterDecayModel::CreateNatural(0.02, 1.0, kUnityDistance, 100.0),
                                AudioNodeEmitterSettings::DisableDoppler);
       emitter.SpatialAudioModel(SpatialAudioModel::ObjectBased);  // HRTF; FoldDown would only pan
-      emitter.Position(ToPosition(s->params));
+      Place place;
+      winrt::Windows::Foundation::Numerics::float3 position{};
+      SpatialParams params;
+      {
+        std::lock_guard lock(s->mutex);
+        params = s->params;
+      }
+      position = place.Update(params, NowSeconds());
+      emitter.Position(position);
 
       const auto cabin = graph.CreateSubmixNode(FloatFormat(2));
       EqualizerEffectDefinition eq(graph);
@@ -264,11 +304,11 @@ void SpatialPlayer::Run(std::shared_ptr<Session> s) {
       double lastSignal = NowSeconds();
       while (true) {
         double gain = 0;
-        SpatialParams params;
         bool changed = false;
         {
           std::unique_lock lock(s->mutex);
-          s->cv.wait_for(lock, std::chrono::milliseconds(25),
+          // following the head: more often, so that the sound does not lag behind
+          s->cv.wait_for(lock, std::chrono::milliseconds(params.vrSpeaker ? 10 : 25),
                          [&] { return s->stop || s->changed || s->hasPending; });
           if (s->stop) break;
           if (s->hasPending) {
@@ -282,13 +322,16 @@ void SpatialPlayer::Run(std::shared_ptr<Session> s) {
         }
         if (changed) {
           volume.OutgoingGain(gain * kHeadroom);
-          emitter.Position(ToPosition(params));
           if (params.cabin != cabinOn) {
             cabinOn = params.cabin;
             cabin.OutgoingGain(cabinOn ? kCabinGain : 1.0);
             for (const auto& e : {Effects::IAudioEffectDefinition(eq), Effects::IAudioEffectDefinition(reverb)})
               cabinOn ? cabin.EnableEffectsByDefinition(e) : cabin.DisableEffectsByDefinition(e);
           }
+        }
+        if (const auto target = place.Update(params, NowSeconds()); target != position) {
+          position = target;
+          emitter.Position(position);
         }
         if (!started) {  // only now, so that nothing is heard at full volume
           started = true;

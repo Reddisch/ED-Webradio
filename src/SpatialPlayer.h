@@ -10,6 +10,10 @@ struct SpatialParams {
   float elevation = 30.0f;  // degrees, + = above
   float distance = 1.0f;    // metres, 1 = full level
   bool cabin = true;        // short reverb and a small-loudspeaker filter
+  // Follow a window of ED Overlay Board in VR (see VrSpeaker.h): the sound then stays at its place in the
+  // cockpit when the head moves. The values above apply while there is no such window.
+  bool vrSpeaker = true;
+  std::string vrWindow;  // its name, "" = any name containing "lautsprecher" or "speaker"
   bool operator==(const SpatialParams&) const = default;
 };
 

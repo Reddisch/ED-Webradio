@@ -7,6 +7,7 @@
 #include "Joystick.h"
 #include "Media.h"
 #include "Player.h"
+#include "VrSpeaker.h"
 #include "RadioBrowser.h"
 
 #include <d3d11.h>
@@ -230,6 +231,7 @@ class App {
   // joystick
   joy::Reader joyReader_;
   joy::GazeReader gaze_;
+  vr::SpeakerReader speaker_;  // only for the display in the options, the player has its own
   joy::FocusPolicy focusPolicy_;
   joy::FocusSwitcher focusSwitch_;
   joy::Repeater joyRepeater_;

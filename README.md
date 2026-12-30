@@ -31,7 +31,8 @@ there with controllers or hand tracking.
 - **Signal display**, segmented volume bar, mute
 - Free **HUD colour** (like the in-game HUD colour), **display size** 60–250 %
 - **Global hotkeys** (they work while Elite has the focus), the keyboard's **media keys** and the Windows media overlay
-- **Spatial sound** (headphones, new in 1.1.0 beta): the radio comes from a place in the cockpit instead of from inside your head
+- **Spatial sound** (headphones, new in 1.1.0 beta): the radio comes from a place in the cockpit instead of from inside your head,
+  in VR also from a 3D radio you put anywhere in the cockpit (see [Loudspeaker in VR](#loudspeaker-in-vr))
 - **Player mode**: remote for YouTube Music (browser or app), Spotify and any other program Windows knows as
   media playback – title, artist, cover, progress, play/pause, next/previous, the program's volume and ducking
 - **Joystick in VR**: look at the VR window, move the highlight with the coolie hat and press with the trigger
@@ -102,9 +103,29 @@ you with a head-related transfer function (HRTF), so it blends in with the game'
 - **Direction** (in steps of 15°, all the way round), **height** and **distance** (1–6 m; further away = quieter)
 - **Cabin effect**: a short reverb and the sound of a small loudspeaker
 
-The place is fixed relative to your head: it moves along when you turn it. Works for the radio only, not in the player
+The place is fixed relative to your head: it moves along when you turn it (see below for a loudspeaker that stays in
+the cockpit). Works for the radio only, not in the player
 mode. For headphones only; switch off Windows Sonic or Dolby Atmos for headphones, otherwise the sound may be
 spatialized twice.
+
+### Loudspeaker in VR
+
+<p align="center"><img src="docs/screenshots/vr-radios.png" alt="Three 3D radios: valve radio, portable radio, kitchen radio" width="760"></p>
+<p align="center"><sub>The 3D radios of ED Overlay Board, from the front and from the side</sub></p>
+
+With [ED Overlay Board](https://github.com/Reddisch/ED-Overlay-Board) (0.14.0 or newer) the radio can sound from a 3D
+radio that you place in the cockpit with the VR controllers. The sound stays there when you move your head.
+
+1. In ED Overlay Board add a window of the type *3D model*, choose a radio and name the window `Speaker`.
+2. In ED Webradio switch on *Options → Spatial sound*. *Position of the loudspeaker in VR* is already on.
+3. In VR grab the radio and put it where you like. Farther away than 1 m it gets quieter.
+
+If you prefer a flat loudspeaker picture: window type *images*, with the `speaker` folder next to `EDWebradio.exe` as its
+image folder (the full path). Switch off the frame; a width of about 0.2 m looks right.
+
+You can hide the window afterwards, the sound stays at its place. Any window with "speaker" or "lautsprecher" in its
+name works; `vrSpeakerWindow` under `spatial` in `config.json` sets another name. Without VR the fixed place applies.
+The knobs of the 3D radios are decoration, the radio is operated in its VR window.
 
 ## Player mode (YouTube Music, Spotify …)
 

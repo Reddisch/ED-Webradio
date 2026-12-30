@@ -86,6 +86,8 @@ bool Config::Load(const std::wstring& path) {
         s.spatialPos.elevation = std::clamp(sp.value("height", s.spatialPos.elevation), -90.0f, 90.0f);
         s.spatialPos.distance = std::clamp(sp.value("distance", s.spatialPos.distance), 1.0f, 6.0f);
         s.spatialPos.cabin = sp.value("cabin", s.spatialPos.cabin);
+        s.spatialPos.vrSpeaker = sp.value("vrSpeaker", s.spatialPos.vrSpeaker);
+        s.spatialPos.vrWindow = sp.value("vrSpeakerWindow", s.spatialPos.vrWindow);
       }
       s.vrWindow = o.value("vrWindow", s.vrWindow);
       s.vrScale = std::clamp(o.value("vrScale", s.vrScale), 0.6f, 1.6f);
@@ -163,7 +165,9 @@ bool Config::Save(const std::wstring& path) const {
                   {"direction", s.spatialPos.azimuth},
                   {"height", s.spatialPos.elevation},
                   {"distance", s.spatialPos.distance},
-                  {"cabin", s.spatialPos.cabin}};
+                  {"cabin", s.spatialPos.cabin},
+                  {"vrSpeaker", s.spatialPos.vrSpeaker},
+                  {"vrSpeakerWindow", s.spatialPos.vrWindow}};
   o["vrWindow"] = s.vrWindow;
   o["vrScale"] = s.vrScale;
   o["vrWindowRect"] = {s.vrRect[0], s.vrRect[1], s.vrRect[2], s.vrRect[3]};

@@ -26,8 +26,17 @@
   X(SpBack, "hinten", "behind") \
   X(SpLeft, "links", "left") \
   X(SpRight, "rechts", "right") \
-  X(SpHint, "Nur Radio, nicht Player. Die Stelle bewegt sich mit dem Kopf mit. Windows Sonic / Dolby Atmos für " \
-    "Kopfhörer dabei am besten ausschalten.", "Radio only, not the player. The place moves along with your head. " \
+  X(SpVr, "Position vom Lautsprecher in VR (ED Overlay Board)", "Position of the loudspeaker in VR (ED Overlay Board)") \
+  X(SpVrNow, "Lautsprecher", "Loudspeaker") \
+  X(SpVrNoGame, "VR läuft nicht: Es gilt die feste Stelle.", "VR not running: the fixed place applies.") \
+  X(SpVrOld, "Dieses ED Overlay Board meldet keine Positionen: Bitte aktualisieren.", \
+    "This ED Overlay Board does not report positions: please update it.") \
+  X(SpVrNoWindow, "Kein Fenster \"Lautsprecher\" im ED Overlay Board: Es gilt die feste Stelle.", \
+    "No window \"Speaker\" in ED Overlay Board: the fixed place applies.") \
+  X(SpVrNoHead, "Headset wird gerade nicht erfasst.", "The headset is not tracked right now.") \
+  X(SpHint, "Nur Radio, nicht Player. Die feste Stelle bewegt sich mit dem Kopf mit, der Lautsprecher in VR bleibt " \
+    "im Cockpit stehen. Windows Sonic / Dolby Atmos für Kopfhörer dabei am besten ausschalten.", \
+    "Radio only, not the player. The fixed place moves along with your head, the loudspeaker in VR stays in the cockpit. " \
     "Best switch off Windows Sonic / Dolby Atmos for headphones.") \
   X(NoTitle, "Keine Titelinformation", "No track information")                                           \
   X(Save, "MERKEN", "SAVE")                                                                              \

@@ -32,7 +32,8 @@ und lässt sich dort mit Controller oder Handtracking bedienen.
 - **HUD-Farbe** frei wählbar (wie die HUD-Farbe im Spiel), **Anzeigegröße** 60–250 %
 - **Globale Tastenkürzel** (funktionieren, während Elite den Fokus hat), **Medientasten** der Tastatur und das
   Windows-Medien-Overlay
-- **Raumklang** (Kopfhörer, neu in 1.1.0 Beta): Das Radio klingt von einer Stelle im Cockpit statt mitten im Kopf
+- **Raumklang** (Kopfhörer, neu in 1.1.0 Beta): Das Radio klingt von einer Stelle im Cockpit statt mitten im Kopf,
+  in VR auch aus einem 3D-Radio, das man frei hinstellt (siehe [Lautsprecher in VR](#lautsprecher-in-vr))
 - **Player-Modus**: Fernbedienung für YouTube Music (Browser oder App), Spotify und jedes andere Programm, das
   Windows als Medienwiedergabe kennt – Titel, Interpret, Cover, Fortschritt, Play/Pause, vor/zurück,
   Lautstärke des Programms und Absenken
@@ -107,9 +108,29 @@ Unter *Optionen → Raumklang* (Standard aus): Das Radio wird auf Mono gemischt 
 - **Richtung** (in 15°-Schritten rundherum), **Höhe** und **Abstand** (1–6 m; weiter weg = leiser)
 - **Kabineneffekt**: kurzer Hall und der Klang eines kleinen Lautsprechers
 
-Die Stelle ist relativ zum Kopf fest: Sie bewegt sich mit, wenn man ihn dreht. Gilt nur für das Radio, nicht für den
+Die Stelle ist relativ zum Kopf fest: Sie bewegt sich mit, wenn man ihn dreht (ein Lautsprecher, der im Cockpit
+stehen bleibt: siehe unten). Gilt nur für das Radio, nicht für den
 Player-Modus. Nur für Kopfhörer; Windows Sonic oder Dolby Atmos für Kopfhörer dabei ausschalten, sonst wird der Ton
 eventuell doppelt verräumlicht.
+
+### Lautsprecher in VR
+
+<p align="center"><img src="docs/screenshots/vr-radios.png" alt="Drei 3D-Radios: Röhrenradio, Kofferradio, Küchenradio" width="760"></p>
+<p align="center"><sub>Die 3D-Radios von ED Overlay Board, von vorne und von der Seite</sub></p>
+
+Mit [ED Overlay Board](https://github.com/Reddisch/ED-Overlay-Board) (ab 0.14.0) kann der Ton aus einem 3D-Radio kommen,
+das man mit den VR-Controllern im Cockpit platziert. Er bleibt dort, wenn man den Kopf bewegt.
+
+1. Im ED Overlay Board ein Fenster vom Typ *3D-Modell* anlegen, ein Radio auswählen und das Fenster `Lautsprecher` nennen.
+2. Im ED Webradio *Optionen → Raumklang* einschalten. *Position vom Lautsprecher in VR* ist schon an.
+3. In VR das Radio greifen und hinstellen, wo man will. Ab 1 m Abstand wird es leiser.
+
+Wer lieber ein flaches Lautsprecherbild möchte: Fenstertyp *Bilder*, als Bilderordner den Ordner `speaker` neben der
+`EDWebradio.exe` eintragen (vollständiger Pfad). Den Rahmen ausschalten; etwa 0,2 m Breite passen.
+
+Das Fenster lässt sich danach ausblenden, der Ton bleibt an seiner Stelle. Es zählt jedes Fenster mit „Lautsprecher“ oder
+„Speaker“ im Namen; einen anderen Namen legt `vrSpeakerWindow` unter `spatial` in der `config.json` fest. Ohne VR gilt
+die feste Stelle. Die Knöpfe der 3D-Radios sind Deko, bedient wird das Radio in seinem VR-Fenster.
 
 ## Player-Modus (YouTube Music, Spotify …)
 
@@ -219,6 +240,7 @@ src/
   Ui.cpp            Oberfläche (Dear ImGui, eigene Zeichenfunktionen im Cockpit-Stil)
   Player.*          Windows.Media.Playback, Medien-Overlay, Pegelmessung
   SpatialPlayer.*   Raumklang: Windows.Media.Audio (AudioGraph) mit HRTF und Kabineneffekt
+  VrSpeaker.*       Lautsprecher in VR: Kopf- und Fensterposition aus ED Overlay Board
   Icy.*             Titel aus dem Stream (ICY-Metadaten)
   Duck.*            Absenken: Tonpegel anderer Programme, Spiel-Journal
   RadioBrowser.*    Sendersuche (radio-browser.info)

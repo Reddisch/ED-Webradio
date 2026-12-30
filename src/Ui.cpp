@@ -1762,23 +1762,54 @@ void App::DrawSpatialOptions(float w, float bh) {
   }
   if (cfg_.s.spatial) {
     SpatialParams p = cfg_.s.spatialPos;
-    char v[32];
-    const int az = (int)std::lround(p.azimuth), el = (int)std::lround(p.elevation);
-    if (az == 0 || std::abs(az) == 180)
-      snprintf(v, sizeof(v), "%s", T(az == 0 ? S::SpFront : S::SpBack));
-    else
-      snprintf(v, sizeof(v), "%d° %s", std::abs(az), T(az > 0 ? S::SpRight : S::SpLeft));
-    if (int d = Stepper("spdir", T(S::SpDirection), v, true, true, w, bh)) {  // goes round in a circle
-      p.azimuth += d * 15.0f;
-      if (p.azimuth > 180.0f) p.azimuth -= 360.0f;
-      if (p.azimuth <= -180.0f) p.azimuth += 360.0f;
+    char v[64];
+    const auto direction = [&](int az) {
+      if (az == 0 || std::abs(az) == 180)
+        snprintf(v, sizeof(v), "%s", T(az == 0 ? S::SpFront : S::SpBack));
+      else
+        snprintf(v, sizeof(v), "%d° %s", std::abs(az), T(az > 0 ? S::SpRight : S::SpLeft));
+      return std::string(v);
+    };
+    Toggle("##spvr", T(S::SpVr), &p.vrSpeaker);
+    vr::Offset o;
+    const vr::Speaker speaker = p.vrSpeaker ? speaker_.Read(p.vrWindow, o) : vr::Speaker::NoGame;
+    if (p.vrSpeaker) {
+      std::string text;
+      switch (speaker) {
+        case vr::Speaker::Found: {
+          constexpr float deg = 180.0f / 3.14159265f;
+          const int az = (int)std::lround(std::atan2(o.x, -o.z) * deg);
+          const int el = (int)std::lround(std::atan2(o.y, std::hypot(o.x, o.z)) * deg);
+          text = std::string(T(S::SpVrNow)) + ": " + direction(az);
+          snprintf(v, sizeof(v), ", %s %d°, %.1f m", T(S::SpHeight), el, std::hypot(o.x, o.y, o.z));
+          text += v;
+          break;
+        }
+        case vr::Speaker::NoWindow: text = T(S::SpVrNoWindow); break;
+        case vr::Speaker::NoHead: text = T(S::SpVrNoHead); break;
+        case vr::Speaker::NoGame:
+          // the layer runs (it reports the gaze), but knows nothing about positions
+          text = T(vr_.hwnd && gazeState_ != joy::Gaze::NoGame ? S::SpVrOld : S::SpVrNoGame);
+          break;
+      }
+      ImGui::PushFont(fontSmall_);
+      WrappedText(speaker == vr::Speaker::Found ? th.bright : th.mid, text.c_str());
+      ImGui::PopFont();
     }
-    snprintf(v, sizeof(v), "%+d°", el);
-    if (int d = Stepper("spel", T(S::SpHeight), el == 0 ? "0°" : v, el > -90, el < 90, w, bh))
-      p.elevation = std::clamp(p.elevation + d * 15.0f, -90.0f, 90.0f);
-    snprintf(v, sizeof(v), "%.1f m", p.distance);
-    if (int d = Stepper("spdist", T(S::SpDistance), v, p.distance > 1.0f, p.distance < 6.0f, w, bh))
-      p.distance = std::clamp(p.distance + d * 0.5f, 1.0f, 6.0f);
+    if (speaker != vr::Speaker::Found && speaker != vr::Speaker::NoHead) {  // the fixed place
+      const int az = (int)std::lround(p.azimuth), el = (int)std::lround(p.elevation);
+      if (int d = Stepper("spdir", T(S::SpDirection), direction(az), true, true, w, bh)) {  // goes round in a circle
+        p.azimuth += d * 15.0f;
+        if (p.azimuth > 180.0f) p.azimuth -= 360.0f;
+        if (p.azimuth <= -180.0f) p.azimuth += 360.0f;
+      }
+      snprintf(v, sizeof(v), "%+d°", el);
+      if (int d = Stepper("spel", T(S::SpHeight), el == 0 ? "0°" : v, el > -90, el < 90, w, bh))
+        p.elevation = std::clamp(p.elevation + d * 15.0f, -90.0f, 90.0f);
+      snprintf(v, sizeof(v), "%.1f m", p.distance);
+      if (int d = Stepper("spdist", T(S::SpDistance), v, p.distance > 1.0f, p.distance < 6.0f, w, bh))
+        p.distance = std::clamp(p.distance + d * 0.5f, 1.0f, 6.0f);
+    }
     Toggle("##spcabin", T(S::SpCabin), &p.cabin);
     if (!(p == cfg_.s.spatialPos)) {
       cfg_.s.spatialPos = p;

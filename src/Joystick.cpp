@@ -1,6 +1,7 @@
 #include "Joystick.h"
 
 #include "Util.h"
+#include "VrSpeaker.h"
 
 #include <mmsystem.h>
 
@@ -346,7 +347,8 @@ Gaze GazeReader::State(const std::string& windowName) {
     memcpy(&looked, e + 72, 4);
     if (!active) continue;
     const std::string name = ToLower(Trim(std::string(reinterpret_cast<const char*>(e), strnlen((const char*)e, 64))));
-    if (wanted.empty() ? name.find("radio") == std::string::npos : name != wanted) continue;
+    // a loudspeaker picture (VrSpeaker.h) named e.g. "Radio speaker" is not the radio's window
+    if (wanted.empty() ? name.find("radio") == std::string::npos || vr::IsSpeakerName(name) : name != wanted) continue;
     found = true;
     if (looked) return Gaze::Looking;
   }

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(EDWebradio VERSION 1.1.0 LANGUAGES CXX RC)
-set(EDWR_SUFFIX "-beta")  # empty for a stable release
+set(EDWR_SUFFIX "-beta2")  # empty for a stable release
 
 if(NOT WIN32)
   message(FATAL_ERROR "ED Webradio is Windows-only (D3D11, Media Foundation, WinHTTP).")
@@ -66,6 +66,7 @@ add_executable(EDWebradio WIN32
   src/Ui.cpp
   src/Player.cpp
   src/SpatialPlayer.cpp
+  src/VrSpeaker.cpp
   src/Http.cpp
   src/Icy.cpp
   src/RadioBrowser.cpp
@@ -87,5 +88,6 @@ target_link_options(EDWebradio PRIVATE /MANIFEST:NO)  # own manifest in app.rc
 set_target_properties(EDWebradio PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
 
 install(TARGETS EDWebradio RUNTIME DESTINATION .)
+install(FILES resources/speaker/speaker.png DESTINATION speaker)  # picture for the loudspeaker in VR
 install(FILES README.md README.de.md LICENSE DESTINATION .)
 install(FILES "${IMGUI_DIR}/LICENSE.txt" DESTINATION licenses RENAME imgui-LICENSE.txt)
